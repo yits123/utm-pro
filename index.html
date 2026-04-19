@@ -1,0 +1,1421 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <meta name="theme-color" content="#1e3a8a" id="themeColorMeta">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+    <meta name="apple-mobile-web-app-title" content="UTM Pro">
+    <title>UTM Pro - Tournament Manager</title>
+    
+    <link rel="preconnect" href="https://cdn.tailwindcss.com">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <script src="https://cdn.tailwindcss.com"></script>
+
+    <script>
+        tailwind.config = {
+            darkMode: 'class',
+            theme: { 
+                extend: { 
+                    colors: { slate: { 850: '#151f32', 900: '#0f172a' } },
+                    fontFamily: { sans: ['Inter', 'sans-serif'], mono: ['JetBrains Mono', 'monospace'] }
+                } 
+            }
+        }
+    </script>
+    
+    <style>
+        @import url('https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800;900&family=JetBrains+Mono:wght@400;700;800&display=swap');
+        
+        body { font-family: 'Inter', sans-serif; -webkit-tap-highlight-color: transparent; }
+        
+        .fade-in { animation: fadeIn 0.3s cubic-bezier(0.4, 0, 0.2, 1) forwards; }
+        @keyframes fadeIn { from { opacity: 0; transform: translateY(8px); } to { opacity: 1; transform: translateY(0); } }
+        * { transition: background-color 0.2s ease, border-color 0.2s ease, box-shadow 0.2s ease; }
+        
+        .grab-cursor { cursor: grab; }
+        .grabbing-cursor { cursor: grabbing !important; }
+        
+        .bracket-scroll::-webkit-scrollbar { width: 12px; height: 12px; }
+        .bracket-scroll::-webkit-scrollbar-track { background: transparent; }
+        .bracket-scroll::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 8px; border: 3px solid transparent; background-clip: content-box; }
+        .dark .bracket-scroll::-webkit-scrollbar-thumb { background: #475569; border: 3px solid transparent; background-clip: content-box;}
+        
+        .custom-scrollbar::-webkit-scrollbar { width: 6px; height: 6px; }
+        .custom-scrollbar::-webkit-scrollbar-track { background: transparent; }
+        .custom-scrollbar::-webkit-scrollbar-thumb { background: #cbd5e1; border-radius: 4px; }
+        .dark .custom-scrollbar::-webkit-scrollbar-thumb { background: #475569; }
+
+        .tab-active { border-bottom: 3px solid #3b82f6; color: #3b82f6; font-weight: 800; }
+        .tab-inactive { color: #64748b; font-weight: 600; }
+        .tab-inactive:hover { color: #0f172a; border-bottom: 3px solid #cbd5e1; }
+        .dark .tab-inactive:hover { color: #f8fafc; border-bottom: 3px solid #475569; }
+        
+        input[type="time"], input[type="date"], input[type="number"] { -webkit-appearance: none; appearance: none; }
+        select {
+            -webkit-appearance: none; appearance: none;
+            background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3e%3cpath stroke='%236b7280' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='M6 8l4 4 4-4'/%3e%3c/svg%3e");
+            background-position: right 0.75rem center; background-repeat: no-repeat; background-size: 1.25em 1.25em; padding-right: 2.5rem !important;
+        }
+        .dark select { background-image: url("data:image/svg+xml,%3csvg xmlns='http://www.w3.org/2000/svg' fill='none' viewBox='0 0 20 20'%3e%3cpath stroke='%239ca3af' stroke-linecap='round' stroke-linejoin='round' stroke-width='1.5' d='M6 8l4 4 4-4'/%3e%3c/svg%3e"); }
+
+        #progressCircle { transition: stroke-dasharray 0.8s cubic-bezier(0.4, 0, 0.2, 1); }
+
+        /* Exact Web Print CSS tailored for A4 Pagination */
+        @media print {
+            @page { size: A4 portrait; margin: 10mm; }
+            body { 
+                background: white !important; 
+                -webkit-print-color-adjust: exact !important; 
+                print-color-adjust: exact !important; 
+                overflow: visible !important;
+                font-size: 10pt !important;
+            }
+            
+            /* ABSOLUTE OVERRIDE TO PREVENT HIDDEN TABS FROM PRINTING */
+            .hidden, .print-hidden { 
+                display: none !important; 
+                height: 0 !important;
+                overflow: hidden !important;
+                visibility: hidden !important;
+                opacity: 0 !important;
+                margin: 0 !important;
+                padding: 0 !important;
+            }
+            .print-visible { display: block !important; }
+
+            .no-print, .tabs-header, #toast, #matchModal { display: none !important; }
+            
+            /* Remove Grid & Layout Constraints */
+            .max-w-[1500px] { max-width: none !important; width: 100% !important; margin: 0 !important; padding: 0 !important; display: block !important; }
+            .xl\:col-span-8 { width: 100% !important; display: block !important; margin: 0 !important; padding: 0 !important;}
+            .xl\:col-span-4 { display: none !important; } 
+            
+            /* Destroy Scrollbars and Fixed Heights to allow natural pagination */
+            .xl\:col-span-8 > div, .bracket-scroll, #scheduleOutput, #itineraryOutput, #resultsOutput, #standingsOutput { 
+                overflow: visible !important; 
+                height: auto !important; 
+                max-height: none !important; 
+                background: transparent !important;
+                box-shadow: none !important;
+                border: none !important;
+                padding: 0 !important;
+                margin: 0 !important;
+            }
+
+            /* Expand only the active view that is NOT hidden */
+            #view-bracket.print-visible, #view-itinerary.print-visible, #view-results.print-visible, #view-standings.print-visible {
+                display: block !important;
+                position: relative !important;
+                height: auto !important;
+            }
+
+            /* Smart Pagination Rules */
+            .match-row-item, tr, h2, h3, .division-item, .flex-col.w-\[360px\] {
+                page-break-inside: avoid !important;
+                break-inside: avoid !important;
+            }
+            .page-break-avoid { 
+                page-break-inside: avoid !important; 
+                break-inside: avoid !important; 
+                margin-bottom: 8px !important; 
+            }
+            h2, h3, .print-header {
+                page-break-after: avoid !important;
+                break-after: avoid !important;
+            }
+
+            /* Table Optimization */
+            table { width: 100% !important; border-collapse: collapse !important; }
+            th, td { padding: 6px !important; font-size: 10pt !important; }
+
+            /* Color fixes for dark mode printing */
+            .dark \.dark\:text-slate-200, .dark \.dark\:text-white { color: #1e293b !important; }
+            .dark \.dark\:bg-slate-800 { background-color: #f8fafc !important; border-color: #e2e8f0 !important; }
+            .dark \.dark\:bg-slate-900 { background-color: white !important; }
+            
+            .print-header { display: block !important; text-align: center; margin-bottom: 20px; border-bottom: 2px solid #e2e8f0; padding-bottom: 10px; }
+            .print-header h1 { font-size: 18pt !important; font-weight: 900 !important; color: #0f172a !important; margin: 0; }
+            .print-header p { font-size: 10pt !important; font-weight: 700 !important; color: #64748b !important; margin: 0; padding-top: 4px; }
+        }
+        .print-header { display: none; }
+    </style>
+</head>
+<body class="bg-slate-100 dark:bg-slate-900 text-slate-800 dark:text-slate-100 p-2 sm:p-4 md:p-6 relative min-h-screen">
+
+<!-- Global Toast -->
+<div id="toast" class="hidden fixed top-6 left-1/2 transform -translate-x-1/2 px-6 py-3 rounded-full shadow-2xl z-[200] fade-in text-sm font-bold transition-all duration-300 bg-slate-900 dark:bg-white text-white dark:text-slate-900 flex items-center gap-2"></div>
+
+<!-- Top Navigation & Universal Clock -->
+<div class="max-w-[1500px] mx-auto mb-4 bg-white dark:bg-slate-850 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-700/50 p-4 flex flex-col md:flex-row justify-between items-center no-print z-50 relative">
+    <div class="flex items-center gap-3">
+        <h1 class="text-xl font-black flex items-center gap-2.5 tracking-tight text-blue-600 dark:text-blue-400">
+            <span class="text-2xl drop-shadow-sm">🏆</span> UTM PRO
+        </h1>
+        <div class="h-5 w-px bg-slate-300 dark:bg-slate-600 mx-2 hidden md:block"></div>
+        <span class="hidden md:block text-xs font-semibold text-slate-500 dark:text-slate-400 uppercase tracking-widest">Tournament Manager</span>
+    </div>
+    
+    <div class="flex items-center gap-4 mt-3 md:mt-0 bg-slate-50 dark:bg-slate-900 px-4 py-2 rounded-xl border border-slate-200 dark:border-slate-700">
+        <svg class="w-4 h-4 text-blue-500" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 8v4l3 3m6-3a9 9 0 11-18 0 9 9 0 0118 0z"></path></svg>
+        <div id="universalClock" class="font-mono text-[13px] font-bold text-slate-700 dark:text-slate-300 tracking-tight whitespace-nowrap">
+            Loading time...
+        </div>
+    </div>
+</div>
+
+<div class="max-w-[1500px] mx-auto grid grid-cols-1 xl:grid-cols-12 gap-6">
+    
+    <!-- LEFT SIDEBAR: SETUP -->
+    <div class="xl:col-span-4 bg-white dark:bg-slate-850 rounded-3xl shadow-lg border border-slate-200 dark:border-slate-700/50 h-fit xl:sticky xl:top-6 z-30 overflow-hidden flex flex-col max-h-[85vh] no-print">
+        
+        <!-- Header Controls -->
+        <div class="p-4 bg-slate-50 dark:bg-slate-900 border-b border-slate-200 dark:border-slate-700 flex justify-between items-center shrink-0">
+            <div class="flex items-center gap-3">
+                <button onclick="UTM.ThemeManager.toggle()" class="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-600 text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-slate-700 p-2.5 rounded-full transition active:scale-95 shadow-sm" title="Toggle Theme">
+                    <svg id="moonIcon" class="w-4 h-4 hidden dark:block" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M20.354 15.354A9 9 0 018.646 3.646 9.003 9.003 0 0012 21a9.003 9.003 0 008.354-5.646z"></path></svg>
+                    <svg id="sunIcon" class="w-4 h-4 block dark:hidden" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M12 3v1m0 16v1m9-9h-1M4 12H3m15.364 6.364l-.707-.707M6.343 6.343l-.707-.707m12.728 0l-.707.707M6.343 17.657l-.707.707M16 12a4 4 0 11-8 0 4 4 0 018 0z"></path></svg>
+                </button>
+                <div id="autoSaveIndicator" class="hidden flex items-center gap-1.5 text-[10px] bg-slate-200 dark:bg-slate-700 text-slate-600 dark:text-slate-300 px-3 py-1.5 rounded-full font-bold shadow-inner border border-slate-300 dark:border-slate-600">
+                    <span class="w-2 h-2 bg-green-500 rounded-full animate-pulse shadow-[0_0_8px_rgba(34,197,94,0.6)]"></span> Synced
+                </div>
+            </div>
+            <div class="flex items-center gap-1.5">
+                <label class="bg-indigo-50 dark:bg-indigo-900/30 border border-indigo-200 dark:border-indigo-800 text-indigo-700 dark:text-indigo-300 text-[10px] font-bold px-2.5 py-1.5 rounded-lg shadow-sm hover:bg-indigo-100 transition active:scale-95 flex items-center gap-1 cursor-pointer">
+                    📤 Restore <input type="file" accept=".json" class="hidden" onchange="UTM.StorageManager.importData(event)">
+                </label>
+                <button onclick="UTM.StorageManager.exportData()" class="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-600 text-slate-700 dark:text-slate-200 text-[10px] font-bold px-2.5 py-1.5 rounded-lg shadow-sm hover:bg-slate-100 dark:hover:bg-slate-700 transition active:scale-95 flex items-center gap-1">📥 Save</button>
+                <button onclick="UTM.StorageManager.hardReset()" class="bg-red-50 dark:bg-red-900/30 border border-red-200 dark:border-red-800 text-red-600 dark:text-red-400 text-[10px] font-bold px-2.5 py-1.5 rounded-lg shadow-sm hover:bg-red-100 dark:hover:bg-red-900/50 transition active:scale-95 flex items-center gap-1">🗑️ Reset</button>
+            </div>
+        </div>
+        
+        <div class="p-5 overflow-y-auto space-y-7 flex-grow custom-scrollbar">
+            
+            <!-- Progress Overview -->
+            <div class="bg-blue-50 dark:bg-blue-900/20 border border-blue-200 dark:border-blue-800/50 rounded-2xl p-4 shadow-sm relative flex items-center justify-between gap-4">
+                <div>
+                    <h3 class="font-black text-blue-900 dark:text-blue-300 text-xs uppercase tracking-widest mb-1 flex items-center gap-2">Tournament Progress</h3>
+                    <p class="text-[11px] font-semibold text-blue-700 dark:text-blue-400"><span id="metricCompleted">0</span> / <span id="metricTotal">0</span> Matches Finished</p>
+                </div>
+                <div class="relative w-14 h-14 shrink-0 drop-shadow-md">
+                    <svg class="w-full h-full transform -rotate-90" viewBox="0 0 36 36">
+                        <path class="text-blue-200 dark:text-blue-900/50" stroke-width="4" stroke="currentColor" fill="none" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"/>
+                        <path id="progressCircle" class="text-blue-600 dark:text-blue-400" stroke-dasharray="0, 100" stroke-width="4" stroke-linecap="round" stroke="currentColor" fill="none" d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"/>
+                    </svg>
+                    <div class="absolute inset-0 flex items-center justify-center text-[10px] font-black text-blue-800 dark:text-blue-200" id="progressVal">0%</div>
+                </div>
+            </div>
+
+            <!-- Event Details -->
+            <div class="space-y-3">
+                <h3 class="font-bold text-slate-800 dark:text-slate-200 border-b border-slate-200 dark:border-slate-700 pb-2 text-xs uppercase tracking-widest flex justify-between items-center">
+                    0. Event Details
+                    <button onclick="UTM.TournamentGenerator.loadTemplate()" class="text-[10px] bg-slate-100 dark:bg-slate-700 px-2 py-1 rounded text-slate-600 dark:text-slate-300 hover:text-blue-600 dark:hover:text-blue-400 transition font-semibold">Load Template</button>
+                </h3>
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-[11px] font-bold text-slate-500 dark:text-slate-400 mb-1.5">Tournament Name</label>
+                        <input type="text" id="tourneyName" placeholder="Summer Cup" class="w-full p-2.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition shadow-inner font-semibold" onchange="UTM.StorageManager.saveState()">
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-bold text-slate-500 dark:text-slate-400 mb-1.5">Sport</label>
+                        <input type="text" id="tourneySport" placeholder="Basketball" class="w-full p-2.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-sm outline-none focus:border-blue-500 focus:ring-2 focus:ring-blue-500/20 transition shadow-inner font-semibold" onchange="UTM.StorageManager.saveState()">
+                    </div>
+                </div>
+            </div>
+
+            <!-- Structure & Rosters -->
+            <div class="space-y-3">
+                <h3 class="font-bold text-slate-800 dark:text-slate-200 border-b border-slate-200 dark:border-slate-700 pb-2 text-xs uppercase tracking-widest">1. Format & Teams</h3>
+                
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-[11px] font-bold text-slate-500 dark:text-slate-400 mb-1.5">Category</label>
+                        <select id="tournamentCategory" onchange="UTM.UIRenderer.updateSubTypes(); UTM.StorageManager.saveState();" class="w-full p-2.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl focus:border-blue-500 outline-none text-sm shadow-inner cursor-pointer font-semibold">
+                            <option value="knockout">Knock-out (Elimination)</option>
+                            <option value="league">League (Round Robin)</option>
+                            <option value="combination">Combination (Multi-Stage)</option>
+                            <option value="swiss">Swiss System</option>
+                        </select>
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-bold text-slate-500 dark:text-slate-400 mb-1.5">Specific Format</label>
+                        <select id="tournamentType" onchange="UTM.UIRenderer.handleByesUI(); UTM.StorageManager.saveState();" class="w-full p-2.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl focus:border-blue-500 outline-none text-sm shadow-inner cursor-pointer font-semibold"></select>
+                    </div>
+                </div>
+
+                <div class="bg-slate-50 dark:bg-slate-800/50 p-4 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm">
+                    <div class="flex justify-between items-center mb-3">
+                        <label class="block text-xs font-bold text-slate-800 dark:text-slate-200">Rosters</label>
+                        <div class="flex gap-1.5 flex-wrap justify-end">
+                            <label class="text-[10px] bg-green-100 text-green-700 dark:bg-green-900/40 dark:text-green-400 hover:bg-green-200 px-2.5 py-1.5 rounded-md font-bold cursor-pointer transition shadow-sm border border-green-200 dark:border-green-800/50">
+                                CSV <input type="file" accept=".csv" class="hidden" onchange="UTM.CSVManager.import(event)">
+                            </label>
+                            <button onclick="UTM.TournamentGenerator.shuffleRoster()" class="text-[10px] bg-white dark:bg-slate-700 border border-slate-300 dark:border-slate-600 text-slate-700 dark:text-slate-200 hover:bg-slate-100 px-2.5 py-1.5 rounded-md shadow-sm transition font-bold active:scale-95">Mix</button>
+                            <button id="addDivBtn" onclick="UTM.UIRenderer.addDivision()" class="hidden text-[10px] bg-blue-600 text-white hover:bg-blue-700 px-2.5 py-1.5 rounded-md font-bold shadow-sm transition active:scale-95">+ Div</button>
+                        </div>
+                    </div>
+                    
+                    <div id="divisionList" class="space-y-3 max-h-48 overflow-y-auto custom-scrollbar pr-2">
+                        <div class="division-item bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-600 rounded-xl p-3 shadow-sm relative">
+                            <input type="text" class="div-name w-full text-xs font-black text-slate-800 dark:text-slate-200 bg-transparent border-b border-slate-200 dark:border-slate-600 mb-2 outline-none uppercase tracking-widest pb-1.5" value="Main Pool" onchange="UTM.StorageManager.saveState()">
+                            <textarea class="div-teams w-full bg-slate-50 dark:bg-slate-900 border border-slate-100 dark:border-slate-700 rounded-lg p-2.5 outline-none text-sm resize-none custom-scrollbar focus:border-blue-400 transition font-mono whitespace-pre" rows="4" oninput="UTM.UIRenderer.handleByesUI(); UTM.StorageManager.saveState();" placeholder="Paste teams, one per line..."></textarea>
+                        </div>
+                    </div>
+                </div>
+
+                <div id="byeSetup" class="hidden bg-indigo-50 dark:bg-indigo-900/20 p-4 rounded-2xl border border-indigo-200 dark:border-indigo-800 shadow-sm mt-4">
+                    <div class="flex justify-between items-center mb-2">
+                        <label class="block text-sm font-bold text-indigo-900 dark:text-indigo-300">Seed Specific Byes</label>
+                        <span class="text-[10px] font-bold bg-indigo-200 dark:bg-indigo-800 text-indigo-800 dark:text-indigo-200 px-2.5 py-0.5 rounded-full shadow-sm border border-indigo-300 dark:border-indigo-700"><span id="byeCountText">0</span> Required</span>
+                    </div>
+                    <p class="text-[10px] text-indigo-700 dark:text-indigo-400 mb-3 leading-tight font-medium">Assign specific teams to exact official Bye slots based on rankings.</p>
+                    <div id="byeSlotContainer" class="max-h-48 overflow-y-auto space-y-2 custom-scrollbar pr-2 pb-2"></div>
+                </div>
+            </div>
+
+            <!-- Logistics -->
+            <div class="space-y-3">
+                <h3 class="font-bold text-slate-800 dark:text-slate-200 border-b border-slate-200 dark:border-slate-700 pb-2 text-xs uppercase tracking-widest">2. Schedule Settings</h3>
+                
+                <div class="grid grid-cols-2 gap-3">
+                    <div>
+                        <label class="block text-[11px] font-bold text-slate-500 dark:text-slate-400 mb-1.5">Start Date</label>
+                        <input type="date" id="startDate" class="w-full p-2.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-sm font-semibold focus:border-blue-500 outline-none shadow-inner" onchange="UTM.StorageManager.saveState()">
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-bold text-slate-500 dark:text-slate-400 mb-1.5">End Date</label>
+                        <input type="date" id="endDate" class="w-full p-2.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-sm font-semibold focus:border-blue-500 outline-none shadow-inner" onchange="UTM.StorageManager.saveState()">
+                    </div>
+                </div>
+
+                <div>
+                    <label class="block text-[11px] font-bold text-slate-500 dark:text-slate-400 mb-1.5">Venues / Courts (Comma separated)</label>
+                    <input type="text" id="groundNames" value="1" placeholder="Court 1, Court 2" class="w-full p-2.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-sm font-semibold focus:border-blue-500 outline-none shadow-inner" onchange="UTM.StorageManager.saveState()">
+                </div>
+
+                <div class="grid grid-cols-3 gap-2">
+                    <div>
+                        <label class="block text-[10px] font-bold text-slate-500 dark:text-slate-400 mb-1.5 truncate">Match (Min)</label>
+                        <input type="number" id="matchDuration" value="60" min="5" step="5" class="w-full p-2.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-sm font-bold shadow-inner text-center focus:border-blue-500 outline-none" onchange="UTM.StorageManager.saveState()">
+                    </div>
+                    <div>
+                        <label class="block text-[10px] font-bold text-slate-500 dark:text-slate-400 mb-1.5 truncate">Buffer (Min)</label>
+                        <input type="number" id="bufferDuration" value="10" min="0" step="5" class="w-full p-2.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-sm font-bold shadow-inner text-center focus:border-blue-500 outline-none" onchange="UTM.StorageManager.saveState()">
+                    </div>
+                    <div>
+                        <label class="block text-[10px] font-bold text-slate-500 dark:text-slate-400 mb-1.5 truncate">Rest (Min)</label>
+                        <input type="number" id="restDuration" value="30" min="0" step="5" class="w-full p-2.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-sm font-bold shadow-inner text-center focus:border-blue-500 outline-none" onchange="UTM.StorageManager.saveState()">
+                    </div>
+                </div>
+
+                <div class="bg-slate-50 dark:bg-slate-800/50 p-4 rounded-2xl border border-slate-200 dark:border-slate-700 shadow-sm mt-4">
+                    <label class="block text-xs font-black text-slate-800 dark:text-slate-200 border-b border-slate-200 dark:border-slate-600 pb-2 mb-3 uppercase tracking-widest">Daily Sessions</label>
+                    <div class="space-y-3 text-xs">
+                        <div class="grid grid-cols-[80px_1fr_1fr] gap-2 items-center">
+                            <span class="font-bold text-slate-500">Morning</span>
+                            <input type="time" id="mStart" value="09:00" class="p-2 border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700 w-full font-semibold" onchange="UTM.StorageManager.saveState()">
+                            <input type="time" id="mEnd" value="12:00" class="p-2 border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700 w-full font-semibold" onchange="UTM.StorageManager.saveState()">
+                        </div>
+                        <div class="grid grid-cols-[80px_1fr_1fr] gap-2 items-center">
+                            <span class="font-bold text-slate-500">Afternoon</span>
+                            <input type="time" id="aStart" value="13:00" class="p-2 border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700 w-full font-semibold" onchange="UTM.StorageManager.saveState()">
+                            <input type="time" id="aEnd" value="17:00" class="p-2 border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700 w-full font-semibold" onchange="UTM.StorageManager.saveState()">
+                        </div>
+                        <div class="grid grid-cols-[80px_1fr_1fr] gap-2 items-center">
+                            <span class="font-bold text-slate-500">Evening</span>
+                            <input type="time" id="eStart" value="18:00" class="p-2 border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700 w-full font-semibold" onchange="UTM.StorageManager.saveState()">
+                            <input type="time" id="eEnd" value="21:00" class="p-2 border border-slate-300 dark:border-slate-600 rounded-lg bg-white dark:bg-slate-700 w-full font-semibold" onchange="UTM.StorageManager.saveState()">
+                        </div>
+                    </div>
+                </div>
+
+                <div class="grid grid-cols-2 gap-3 mt-4">
+                    <div>
+                        <label class="block text-[11px] font-bold text-slate-500 dark:text-slate-400 mb-1.5 truncate">Opening Ceremony</label>
+                        <input type="time" id="openingTime" value="08:00" class="w-full p-2.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-sm font-semibold outline-none shadow-inner transition" onchange="UTM.StorageManager.saveState()">
+                    </div>
+                    <div>
+                        <label class="block text-[11px] font-bold text-slate-500 dark:text-slate-400 mb-1.5 truncate">Closing Ceremony</label>
+                        <input type="time" id="closingTime" value="18:00" class="w-full p-2.5 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded-xl text-sm font-semibold outline-none shadow-inner transition" onchange="UTM.StorageManager.saveState()">
+                    </div>
+                </div>
+
+                <div class="bg-red-50 dark:bg-red-900/10 p-4 rounded-2xl border border-red-200 dark:border-red-800/50 shadow-sm mt-4">
+                    <label class="block text-xs font-black text-red-800 dark:text-red-400 border-b border-red-200 dark:border-red-800/50 pb-2 mb-3 uppercase tracking-widest">Rest Days / Breaks</label>
+                    <div class="flex flex-col gap-2 text-xs">
+                        <input type="date" id="exceptionDate" class="w-full p-2.5 border rounded-lg border-red-300 dark:border-red-700 font-semibold outline-none bg-white dark:bg-slate-800 shadow-sm">
+                        <div class="grid grid-cols-[1fr_auto] gap-2">
+                            <select id="exceptionSession" class="w-full p-2.5 border rounded-lg border-red-300 dark:border-red-700 font-semibold outline-none bg-white dark:bg-slate-800 shadow-sm cursor-pointer">
+                                <option value="All">Full Day Skip</option>
+                                <option value="Morning">Skip Morning</option>
+                                <option value="Afternoon">Skip Afternoon</option>
+                                <option value="Evening">Skip Evening</option>
+                            </select>
+                            <button onclick="UTM.ScheduleEngine.addException()" class="bg-red-600 hover:bg-red-700 text-white px-5 rounded-lg font-bold transition active:scale-95 shadow-sm">Add</button>
+                        </div>
+                    </div>
+                    <div id="exceptionList" class="space-y-1.5 max-h-24 overflow-y-auto custom-scrollbar mt-3"></div>
+                </div>
+            </div>
+        </div>
+        
+        <div class="p-4 sm:p-5 bg-white dark:bg-slate-850 border-t border-slate-200 dark:border-slate-700/50 shrink-0 relative z-[100]">
+            <button onclick="UTM.TournamentGenerator.generate()" class="w-full py-4 bg-blue-600 hover:bg-blue-700 text-white font-black rounded-2xl shadow-lg transition-all transform active:scale-[0.98] text-sm tracking-widest uppercase flex items-center justify-center gap-2">
+                <svg class="w-5 h-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M19.428 15.428a2 2 0 00-1.022-.547l-2.387-.477a6 6 0 00-3.86.517l-.318.158a6 6 0 01-3.86.517L6.05 15.21a2 2 0 00-1.806.547M8 4h8l-1 1v5.172a2 2 0 00.586 1.414l5 5c1.26 1.26.367 3.414-1.415 3.414H4.828c-1.782 0-2.674-2.154-1.414-3.414l5-5A2 2 0 009 10.172V5L8 4z"></path></svg>
+                GENERATE TOURNAMENT
+            </button>
+        </div>
+    </div>
+
+    <!-- RIGHT MAIN AREA: VIEWS -->
+    <div class="xl:col-span-8 space-y-6 min-w-0">
+        
+        <div class="bg-white dark:bg-slate-850 rounded-3xl shadow-lg border border-slate-200 dark:border-slate-700/50 flex flex-col h-[85vh] xl:h-[85vh] relative overflow-hidden print:h-auto print:overflow-visible print:block print:shadow-none print:border-none print:rounded-none">
+            
+            <!-- dynamic header tabs -->
+            <div class="flex flex-col md:flex-row justify-between md:items-end border-b border-slate-200 dark:border-slate-700 px-4 sm:px-6 pt-5 shrink-0 bg-slate-50 dark:bg-slate-900 rounded-t-3xl tabs-header gap-4 relative z-40">
+                <div class="flex gap-6 overflow-x-auto custom-scrollbar w-full md:w-auto pb-1">
+                    <!-- CLEANED TABS: Removed all print-hidden and hidden classes from HTML to fix disappearance issue -->
+                    <button onclick="UTM.UIRenderer.switchTab('bracket')" id="tab-bracket" class="pb-3 text-sm tab-active transition whitespace-nowrap flex items-center gap-2">Bracket View</button>
+                    <button onclick="UTM.UIRenderer.switchTab('itinerary')" id="tab-itinerary" class="pb-3 text-sm tab-inactive transition flex items-center gap-2 whitespace-nowrap">
+                        Master Schedule <span id="matchCountBadge" class="hidden bg-blue-100 dark:bg-blue-900 text-blue-800 dark:text-blue-200 px-2 py-0.5 rounded-full text-[10px] font-bold"></span>
+                    </button>
+                    <button onclick="UTM.UIRenderer.switchTab('results')" id="tab-results" class="pb-3 text-sm tab-inactive transition flex items-center gap-2 whitespace-nowrap">Live Results</button>
+                    <button onclick="UTM.UIRenderer.switchTab('standings')" id="tab-standings" class="hidden pb-3 text-sm tab-inactive transition flex items-center gap-2 whitespace-nowrap">League Standings</button>
+                </div>
+                
+                <div class="flex gap-2 pb-3 shrink-0 self-start md:self-end">
+                    <input type="text" id="searchMatches" placeholder="Filter matches..." class="hidden px-3 py-1.5 bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 rounded-xl text-xs outline-none focus:border-blue-500 shadow-sm font-semibold" onkeyup="UTM.UIRenderer.filterMatches(this.value)">
+                    <button onclick="UTM.ExportManager.exportCSV()" id="exportBtn" class="hidden bg-green-50 dark:bg-green-900/30 hover:bg-green-100 text-green-700 border border-green-200 dark:border-green-800 px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-1.5 shadow-sm active:scale-95"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M4 16v1a3 3 0 003 3h10a3 3 0 003-3v-1m-4-4l-4 4m0 0l-4-4m4 4V4"></path></svg> CSV</button>
+                    <button onclick="window.print()" id="printBtn" class="hidden bg-white dark:bg-slate-700 hover:bg-slate-50 text-slate-700 dark:text-white border border-slate-300 dark:border-slate-600 px-4 py-2 rounded-xl text-xs font-bold transition flex items-center gap-1.5 shadow-sm active:scale-95"><svg class="w-4 h-4" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M17 17h2a2 2 0 002-2v-4a2 2 0 00-2-2H5a2 2 0 00-2 2v4a2 2 0 002 2h2m2 4h6a2 2 0 002-2v-4a2 2 0 00-2-2H9a2 2 0 00-2 2v4a2 2 0 002 2zm8-12V5a2 2 0 00-2-2H9a2 2 0 00-2 2v4h10z"></path></svg> PDF/Print</button>
+                </div>
+            </div>
+            
+            <div id="printHeader" class="print-header pt-6"></div>
+
+            <div id="view-bracket" class="print-visible p-4 md:p-8 flex-grow overflow-auto relative custom-scrollbar bg-slate-50 dark:bg-slate-900 bracket-scroll grab-cursor">
+                <div id="scheduleOutput" class="text-slate-400 flex flex-col items-center justify-center h-full fade-in min-h-[600px] w-full min-w-max pointer-events-none">
+                    <svg class="w-20 h-20 text-slate-200 dark:text-slate-700 mb-5" fill="none" stroke="currentColor" viewBox="0 0 24 24"><path stroke-linecap="round" stroke-linejoin="round" stroke-width="2" d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01M9 16h.01"></path></svg>
+                    <p class="text-sm font-black tracking-widest uppercase">Ready for data.</p>
+                </div>
+            </div>
+
+            <div id="view-itinerary" class="print-hidden hidden p-4 sm:p-8 flex-grow bg-white dark:bg-slate-850 overflow-auto custom-scrollbar transition-colors">
+                <div id="itineraryOutput" class="space-y-4 fade-in"></div>
+            </div>
+
+            <div id="view-results" class="print-hidden hidden p-4 sm:p-8 flex-grow bg-slate-50 dark:bg-slate-900 overflow-auto custom-scrollbar transition-colors">
+                <div id="resultsOutput" class="grid grid-cols-1 lg:grid-cols-2 xl:grid-cols-3 gap-6 fade-in"></div>
+            </div>
+
+            <div id="view-standings" class="print-hidden hidden p-4 sm:p-8 flex-grow bg-white dark:bg-slate-850 overflow-auto custom-scrollbar transition-colors">
+                <div id="standingsOutput" class="fade-in max-w-5xl mx-auto"></div>
+                <div class="mt-4 text-xs text-slate-400 dark:text-slate-500 bg-slate-50 dark:bg-slate-900/50 p-3 rounded-xl border border-slate-200 dark:border-slate-700">
+                    <strong>* Tie-Breaker Priority:</strong> 1. Total Points (PTS) ➔ 2. Point Difference (PD) ➔ 3. Points Scored (PF)
+                </div>
+            </div>
+        </div>
+    </div>
+</div>
+
+<!-- LIVE MATCH CENTER MODAL (PRECISE TIMER) -->
+<div id="matchModal" class="hidden fixed inset-0 bg-slate-900/90 dark:bg-black/90 z-[150] flex items-center justify-center backdrop-blur-sm p-2 sm:p-4">
+    <div class="bg-white dark:bg-slate-850 rounded-2xl w-full max-w-[850px] shadow-2xl flex flex-col overflow-hidden fade-in border border-slate-200 dark:border-slate-700 max-h-[95vh]">
+        
+        <!-- Header -->
+        <div class="bg-slate-50 dark:bg-slate-800 p-3 sm:p-4 flex justify-between items-center border-b border-slate-200 dark:border-slate-700 shrink-0">
+            <h2 class="font-black text-base flex items-center gap-2"><span class="w-2.5 h-2.5 rounded-full bg-red-500 animate-pulse" id="modalLiveDot"></span> <span id="modalTitleText">Live Center</span></h2>
+            <div class="flex items-center gap-2">
+                <span class="text-[10px] bg-slate-200 dark:bg-slate-700 px-2 py-1 rounded font-bold text-slate-600 dark:text-slate-300" id="modalMatchId">ID</span>
+                <button onclick="UTM.MatchEngine.closeCenter()" class="bg-slate-200 hover:bg-slate-300 dark:bg-slate-700 dark:hover:bg-slate-600 rounded-full w-7 h-7 flex items-center justify-center font-bold transition text-slate-700 dark:text-slate-200">✕</button>
+            </div>
+        </div>
+
+        <!-- Body Grid -->
+        <div class="p-4 sm:p-5 grid grid-cols-1 sm:grid-cols-[1fr_210px_1fr] gap-4 bg-slate-50 dark:bg-slate-900 overflow-y-auto relative">
+            
+            <!-- OVERLAY FOR COMPLETED MATCHES WITH MODIFY/RESET OPTIONS -->
+            <div id="modalCompletedOverlay" class="hidden absolute inset-0 bg-white/95 dark:bg-slate-900/95 z-30 flex items-center justify-center backdrop-blur-md">
+                <div class="text-center fade-in bg-white dark:bg-slate-850 p-6 rounded-2xl shadow-xl border border-slate-200 dark:border-slate-700 min-w-[280px]">
+                    <div class="text-green-500 text-5xl mb-2 drop-shadow-sm">✔</div>
+                    <div class="text-xl font-black text-slate-800 dark:text-white uppercase tracking-widest mb-5">Match Final</div>
+                    <div class="flex flex-col gap-2.5">
+                        <button onclick="UTM.MatchEngine.closeCenter()" class="bg-blue-600 hover:bg-blue-700 text-white px-5 py-2 rounded-xl font-bold shadow-md transition w-full text-sm">Close Center</button>
+                        <button onclick="document.getElementById('modalCompletedOverlay').classList.add('hidden')" class="bg-slate-100 dark:bg-slate-700 text-slate-700 dark:text-slate-200 hover:bg-slate-200 dark:hover:bg-slate-600 px-5 py-2 rounded-xl font-bold transition border border-slate-200 dark:border-slate-600 w-full text-sm">Edit Scores</button>
+                        <button onclick="UTM.MatchEngine.clearResult()" class="text-red-500 hover:text-red-700 text-[11px] font-bold mt-2 transition underline underline-offset-4">Clear Match Result</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- T1 -->
+            <div class="bg-white dark:bg-slate-800 p-4 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm text-center flex flex-col relative overflow-hidden">
+                <div class="absolute top-0 left-0 w-full h-1" id="modalColor1"></div>
+                <div class="w-10 h-10 mx-auto rounded-full text-white flex items-center justify-center text-lg font-black mb-2 shadow-sm border-2 border-white dark:border-slate-700 shrink-0" id="modalIcon1"></div>
+                <h3 class="text-sm font-bold text-slate-800 dark:text-white truncate mb-1 px-1" id="modalT1">Team 1</h3>
+                <div class="text-[9px] font-bold text-red-500 bg-red-50 dark:bg-red-900/20 px-2 py-0.5 rounded-full inline-block mx-auto mb-2 border border-red-100 dark:border-red-900/50">Fouls: <span id="modalFouls1">0</span></div>
+                <div class="text-5xl font-black text-slate-800 dark:text-white mb-4 mt-auto" id="modalScore1">0</div>
+                <div class="grid grid-cols-2 gap-1.5">
+                    <button onclick="UTM.MatchEngine.updateScore(1, 1)" class="bg-slate-900 dark:bg-white text-white dark:text-slate-900 py-2 rounded-lg font-black shadow-sm text-xs active:scale-95 transition">PTS +1</button>
+                    <button onclick="UTM.MatchEngine.updateScore(1, -1)" class="bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 text-slate-600 dark:text-slate-300 py-2 rounded-lg font-black text-xs active:scale-95 transition">PTS -1</button>
+                    <button onclick="UTM.MatchEngine.updateFoul(1, 1)" class="col-span-2 bg-red-50 border border-red-200 text-red-600 dark:bg-red-900/20 dark:border-red-800 py-1.5 rounded-lg font-bold text-[10px] active:scale-95 transition">Add Foul</button>
+                </div>
+            </div>
+            
+            <!-- Center Controls -->
+            <div class="flex flex-col items-center justify-center order-first sm:order-none mb-2 sm:mb-0">
+                <div class="text-[9px] font-black text-slate-400 uppercase tracking-widest mb-1">Match Timer</div>
+                <div class="text-2xl sm:text-[26px] font-mono font-black text-slate-800 dark:text-white bg-white dark:bg-slate-800 px-2 py-3 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm w-full text-center tracking-tight" id="modalTimer">00:00:00:000</div>
+                <div class="grid grid-cols-2 gap-1.5 mt-3 w-full">
+                    <button onclick="UTM.MatchEngine.toggleTimer()" id="timerBtn" class="bg-blue-600 text-white py-2 rounded-lg font-black shadow-sm hover:bg-blue-700 active:scale-95 transition uppercase text-[10px]">Start</button>
+                    <button onclick="UTM.MatchEngine.finish()" class="bg-green-600 text-white py-2 rounded-lg font-black shadow-sm hover:bg-green-700 active:scale-95 transition uppercase text-[10px]">Finish</button>
+                </div>
+                <textarea id="matchNotes" class="w-full mt-3 bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-lg p-2 text-[10px] outline-none focus:border-blue-500 custom-scrollbar resize-none h-16" placeholder="Notes..."></textarea>
+                <button onclick="UTM.MatchEngine.reset()" class="mt-4 text-[10px] text-slate-400 hover:text-red-500 font-bold transition underline underline-offset-4">Reset Dashboard Data</button>
+            </div>
+
+            <!-- T2 -->
+            <div class="bg-white dark:bg-slate-800 p-4 rounded-xl border border-slate-200 dark:border-slate-700 shadow-sm text-center flex flex-col relative overflow-hidden">
+                <div class="absolute top-0 left-0 w-full h-1" id="modalColor2"></div>
+                <div class="w-10 h-10 mx-auto rounded-full text-white flex items-center justify-center text-lg font-black mb-2 shadow-sm border-2 border-white dark:border-slate-700 shrink-0" id="modalIcon2"></div>
+                <h3 class="text-sm font-bold text-slate-800 dark:text-white truncate mb-1 px-1" id="modalT2">Team 2</h3>
+                <div class="text-[9px] font-bold text-red-500 bg-red-50 dark:bg-red-900/20 px-2 py-0.5 rounded-full inline-block mx-auto mb-2 border border-red-100 dark:border-red-900/50">Fouls: <span id="modalFouls2">0</span></div>
+                <div class="text-5xl font-black text-slate-800 dark:text-white mb-4 mt-auto" id="modalScore2">0</div>
+                <div class="grid grid-cols-2 gap-1.5">
+                    <button onclick="UTM.MatchEngine.updateScore(2, 1)" class="bg-slate-900 dark:bg-white text-white dark:text-slate-900 py-2 rounded-lg font-black shadow-sm text-xs active:scale-95 transition">PTS +1</button>
+                    <button onclick="UTM.MatchEngine.updateScore(2, -1)" class="bg-white dark:bg-slate-800 border border-slate-300 dark:border-slate-600 text-slate-600 dark:text-slate-300 py-2 rounded-lg font-black text-xs active:scale-95 transition">PTS -1</button>
+                    <button onclick="UTM.MatchEngine.updateFoul(2, 1)" class="col-span-2 bg-red-50 border border-red-200 text-red-600 dark:bg-red-900/20 dark:border-red-800 py-1.5 rounded-lg font-bold text-[10px] active:scale-95 transition">Add Foul</button>
+                </div>
+            </div>
+        </div>
+
+        <!-- Event Log -->
+        <div class="bg-white dark:bg-slate-850 p-3 border-t border-slate-200 dark:border-slate-700 shrink-0">
+            <h3 class="text-[9px] font-black text-slate-400 uppercase tracking-widest mb-2">Live Event Log</h3>
+            <ul id="modalEvents" class="space-y-1.5 max-h-20 overflow-y-auto text-[10px] custom-scrollbar pr-1"></ul>
+        </div>
+    </div>
+</div>
+
+<script>
+window.UTM = (() => {
+    
+    // --- 1. STATE & CONSTANTS ---
+    const DB_KEY = 'utm_pro_offline_v26'; 
+    const COLORS = ['bg-[#10b981]', 'bg-[#3b82f6]', 'bg-[#f97316]', 'bg-[#ef4444]', 'bg-[#a855f7]', 'bg-[#ec4899]', 'bg-[#14b8a6]', 'bg-[#facc15]'];
+    
+    let State = { matches: [], itinerary: [], exceptions: [], results: {}, colors: {}, counter: 1 };
+    let timerInt = null, mRun = false, elapsedTime = 0, startTime = 0, sc1 = 0, sc2 = 0, f1 = 0, f2 = 0, aMId, cT1, cT2;
+
+    // --- 2. GLOBAL CLOCK & PROGRESS ---
+    const startClock = () => {
+        const clk = document.getElementById('universalClock');
+        if (!clk) return;
+        
+        const tick = () => {
+            const now = new Date();
+            const optsDate = { weekday: 'long', year: 'numeric', month: 'long', day: 'numeric' };
+            const optsTime = { hour: '2-digit', minute: '2-digit', second: '2-digit' };
+            clk.innerHTML = `<span class="text-slate-500 dark:text-slate-400 mr-2">${now.toLocaleDateString(undefined, optsDate)}</span> | <span class="ml-2 text-blue-600 dark:text-blue-400">${now.toLocaleTimeString(undefined, optsTime)}</span>`;
+        };
+        
+        tick(); 
+        setInterval(tick, 1000);
+    };
+
+    const updateProgress = () => {
+        const total = Array.isArray(State.matches) ? State.matches.length : 0;
+        const completed = State.results ? Object.keys(State.results).length : 0;
+        
+        const mt = document.getElementById('metricTotal');
+        const mc = document.getElementById('metricCompleted');
+        if(mt) mt.innerText = total;
+        if(mc) mc.innerText = completed;
+        
+        let percentage = 0;
+        if (total > 0) percentage = Math.round((completed / total) * 100);
+        
+        const pv = document.getElementById('progressVal');
+        if(pv) pv.innerText = percentage + '%';
+        const circle = document.getElementById('progressCircle');
+        if (circle) circle.setAttribute('stroke-dasharray', `${percentage}, 100`);
+    };
+
+    // --- 3. THEME & PWA MANAGERS ---
+    const ThemeManager = {
+        toggle() {
+            const html = document.documentElement;
+            if(html.classList.contains('dark')) {
+                html.classList.remove('dark'); localStorage.setItem('theme', 'light');
+                document.getElementById('themeColorMeta')?.setAttribute('content', '#1e3a8a');
+            } else {
+                html.classList.add('dark'); localStorage.setItem('theme', 'dark');
+                document.getElementById('themeColorMeta')?.setAttribute('content', '#0f172a');
+            }
+        }
+    };
+
+    const PWAService = {
+        install() {
+            if (typeof deferredPrompt !== 'undefined' && deferredPrompt) {
+                deferredPrompt.prompt();
+                deferredPrompt.userChoice.then((choice) => {
+                    if (choice.outcome === 'accepted') {
+                        const btn = document.getElementById('installAppBtn');
+                        if (btn) btn.classList.add('hidden');
+                    }
+                    deferredPrompt = null;
+                });
+            }
+        }
+    };
+
+    // --- 4. UTILITIES ---
+    const Utils = {
+        toast(msg, err = false) {
+            const t = document.getElementById('toast');
+            if(!t) return;
+            t.innerHTML = err ? `❌ ${msg}` : `✅ ${msg}`;
+            t.className = `fixed top-6 left-1/2 transform -translate-x-1/2 px-6 py-3.5 rounded-full shadow-2xl z-[200] fade-in text-sm font-bold transition-all bg-${err?'red-600':'slate-900'} dark:${err?'bg-red-600':'bg-white'} text-white dark:${err?'text-white':'text-slate-900'} flex items-center gap-2`;
+            t.classList.remove('hidden');
+            setTimeout(() => t.classList.add('hidden'), 3500);
+        },
+        parseDate(dStr) {
+            if (!dStr) return new Date();
+            let d = new Date(dStr);
+            if (!isNaN(d.getTime())) return d;
+            let p = dStr.split(/[-/]/);
+            if (p.length === 3) { d = p[0].length===4 ? new Date(p[0], p[1]-1, p[2]) : new Date(p[2], p[1]-1, p[0]); if (!isNaN(d.getTime())) return d; }
+            return new Date(); 
+        },
+        toYMD(d) { return (!d || isNaN(d.getTime())) ? "" : `${d.getFullYear()}-${String(d.getMonth()+1).padStart(2,'0')}-${String(d.getDate()).padStart(2,'0')}`; },
+        parseTime(tStr) {
+            if (!tStr) return 0;
+            let [h, m] = String(tStr).replace(/am|pm/i, '').trim().split(':').map(Number);
+            return (isNaN(h) || isNaN(m)) ? 0 : h*60 + m;
+        },
+        formatTime(m) {
+            if(isNaN(m) || m===undefined) return "TBD";
+            let h = Math.floor(m/60), mins = m%60, ampm = h>=12?'PM':'AM';
+            h = h%12; if(h===0) h=12; return `${h}:${mins<10?'0'+mins:mins} ${ampm}`;
+        },
+        getColor(team) {
+            let n = String(team||'');
+            if(!n || n.startsWith('Winner') || n.startsWith('1st') || n.startsWith('2nd')) return 'bg-slate-300 dark:bg-slate-600';
+            if(!State.colors[n]) State.colors[n] = COLORS[Object.keys(State.colors).length % COLORS.length];
+            return State.colors[n];
+        }
+    };
+
+    // --- 5. STORAGE MANAGER ---
+    const StorageManager = {
+        saveState() {
+            const ind = document.getElementById('autoSaveIndicator');
+            if(ind) { ind.classList.remove('hidden'); setTimeout(() => ind.classList.add('hidden'), 1500); }
+            
+            const payload = {
+                inputs: {
+                    tourneyName: document.getElementById('tourneyName')?.value || '', 
+                    tourneySport: document.getElementById('tourneySport')?.value || '',
+                    category: document.getElementById('tournamentCategory')?.value || 'knockout', 
+                    type: document.getElementById('tournamentType')?.value || 'single_elim',
+                    startDate: document.getElementById('startDate')?.value || '', 
+                    endDate: document.getElementById('endDate')?.value || '',
+                    groundNames: document.getElementById('groundNames')?.value || '', 
+                    matchDuration: document.getElementById('matchDuration')?.value || 60,
+                    bufferDuration: document.getElementById('bufferDuration')?.value || 10, 
+                    restDuration: document.getElementById('restDuration')?.value || 30,
+                    mStart: document.getElementById('mStart')?.value || '09:00', 
+                    mEnd: document.getElementById('mEnd')?.value || '12:00',
+                    aStart: document.getElementById('aStart')?.value || '13:00', 
+                    aEnd: document.getElementById('aEnd')?.value || '17:00',
+                    eStart: document.getElementById('eStart')?.value || '18:00', 
+                    eEnd: document.getElementById('eEnd')?.value || '21:00',
+                    openingTime: document.getElementById('openingTime')?.value || '08:00', 
+                    closingTime: document.getElementById('closingTime')?.value || '18:00'
+                },
+                rosters: Array.from(document.querySelectorAll('.division-item')).map(d => ({
+                    name: d.querySelector('.div-name').value,
+                    teams: d.querySelector('.div-teams').value
+                })),
+                seededByes: (() => {
+                    let b = {}; document.querySelectorAll('.bye-select').forEach(s => { if(s.value) b[s.dataset.index] = s.value; }); return b;
+                })(),
+                exceptions: Array.isArray(State.exceptions) ? State.exceptions : [], 
+                matches: Array.isArray(State.matches) ? State.matches : [],
+                itinerary: Array.isArray(State.itinerary) ? State.itinerary : [], 
+                results: State.results || {},
+                counter: State.counter || 1, 
+                colors: State.colors || {},
+                bracketHtml: document.getElementById('scheduleOutput')?.innerHTML || '', 
+                itineraryHtml: document.getElementById('itineraryOutput')?.innerHTML || ''
+            };
+            localStorage.setItem(DB_KEY, JSON.stringify(payload));
+            updateProgress();
+        },
+        loadState() {
+            const saved = localStorage.getItem(DB_KEY);
+            if (!saved) {
+                let t = new Date(); 
+                if(document.getElementById('startDate')) document.getElementById('startDate').value = t.toISOString().split('T')[0];
+                if(document.getElementById('exceptionDate')) document.getElementById('exceptionDate').value = t.toISOString().split('T')[0];
+                t.setDate(t.getDate()+1); 
+                if(document.getElementById('endDate')) document.getElementById('endDate').value = t.toISOString().split('T')[0];
+                UIRenderer.updateSubTypes(); 
+                updateProgress(); 
+                return;
+            }
+            try {
+                const s = JSON.parse(saved);
+                for (const [k, v] of Object.entries(s.inputs)) { 
+                    if (document.getElementById(k) && v !== undefined) document.getElementById(k).value = v; 
+                }
+                
+                if (s.rosters && s.rosters.length > 0) {
+                    const list = document.getElementById('divisionList');
+                    if(list) {
+                        list.innerHTML = "";
+                        s.rosters.forEach(r => {
+                            const div = document.createElement('div');
+                            div.className = 'division-item bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-600 rounded-xl p-3 shadow-sm relative mt-3 fade-in';
+                            div.innerHTML = `<button onclick="this.parentElement.remove(); UTM.UIRenderer.handleByesUI(); UTM.StorageManager.saveState();" class="absolute top-2 right-2 text-slate-500 hover:text-red-600 font-bold w-6 h-6 bg-slate-100 dark:bg-slate-700 rounded-full flex items-center justify-center transition">✕</button>
+                            <input type="text" class="div-name w-[85%] text-xs font-black text-slate-800 dark:text-slate-200 bg-transparent border-b border-slate-200 dark:border-slate-600 mb-2 outline-none uppercase tracking-widest pb-1.5" onchange="UTM.StorageManager.saveState()">
+                            <textarea class="div-teams w-full bg-slate-50 dark:bg-slate-900 border border-slate-100 dark:border-slate-700 rounded-lg p-2.5 outline-none text-sm custom-scrollbar focus:border-blue-400 transition font-mono whitespace-pre" rows="3" oninput="UTM.UIRenderer.handleByesUI(); UTM.StorageManager.saveState();"></textarea>`;
+                            div.querySelector('.div-name').value = r.name || '';
+                            div.querySelector('.div-teams').value = r.teams || '';
+                            list.appendChild(div);
+                        });
+                    }
+                }
+
+                UIRenderer.updateSubTypes(); 
+                if (s.inputs.type && document.getElementById('tournamentType')) { 
+                    document.getElementById('tournamentType').value = s.inputs.type; 
+                }
+                
+                State.exceptions = Array.isArray(s.exceptions) ? s.exceptions : []; 
+                State.matches = Array.isArray(s.matches) ? s.matches : [];
+                State.itinerary = (Array.isArray(s.itinerary) ? s.itinerary : []).map(i => { i.date = new Date(i.date); return i; });
+                State.results = s.results || {}; 
+                State.counter = s.counter || 1; 
+                State.colors = s.colors || {};
+
+                UIRenderer.handleByesUI();
+                if (s.seededByes) {
+                    document.querySelectorAll('.bye-select').forEach(sel => { if (s.seededByes[sel.dataset.index]) sel.value = s.seededByes[sel.dataset.index]; });
+                }
+
+                const outBracket = document.getElementById("scheduleOutput");
+                if (s.bracketHtml && outBracket) {
+                    outBracket.innerHTML = s.bracketHtml; 
+                    outBracket.className = "block text-slate-800 dark:text-slate-200 pointer-events-auto";
+                }
+                const outItin = document.getElementById('itineraryOutput');
+                if (s.itineraryHtml && outItin) outItin.innerHTML = s.itineraryHtml;
+                
+                UIRenderer.renderExceptions(); 
+                if(Object.keys(State.results).length > 0) UIRenderer.renderResults();
+                
+                if (State.matches.length > 0) {
+                    ['printBtn','exportBtn','matchCountBadge','searchMatches'].forEach(id => { let el = document.getElementById(id); if(el) el.classList.remove('hidden'); });
+                    const badge = document.getElementById('matchCountBadge'); if(badge) badge.innerText = `${State.matches.length} Matches`;
+                    
+                    const catEl = document.getElementById('tournamentCategory');
+                    const tabSt = document.getElementById('tab-standings');
+                    if (catEl && tabSt) { 
+                        if(['league','swiss', 'combination'].includes(catEl.value)) { 
+                            tabSt.classList.remove('hidden', 'print-hidden'); 
+                            UIRenderer.calcStandings(); 
+                        } else { 
+                            tabSt.classList.add('hidden', 'print-hidden'); 
+                        } 
+                    }
+                }
+                UIRenderer.initDrag(); 
+                updateProgress();
+            } catch (e) { 
+                console.error("Load Error:", e); 
+                Utils.toast("Resetting broken data.", true); 
+                localStorage.removeItem(DB_KEY); 
+            }
+        },
+        hardReset() { 
+            if(confirm("Wipe all tournament data? Cannot be undone.")) { 
+                localStorage.removeItem(DB_KEY); 
+                location.reload(); 
+            } 
+        },
+        exportData() {
+            this.saveState(); 
+            const d = localStorage.getItem(DB_KEY); 
+            if(!d) return Utils.toast("No data", true);
+            const a = document.createElement('a'); 
+            a.href = URL.createObjectURL(new Blob([d], {type:'application/json;charset=utf-8;'}));
+            const tName = document.getElementById('tourneyName')?.value || 'Tourney';
+            a.download = `${tName.replace(/\s+/g,'_')}.json`; 
+            a.click();
+        },
+        importData(e) {
+            const f = e.target.files[0]; if(!f) return;
+            const r = new FileReader(); r.onload = (ev) => {
+                try { 
+                    JSON.parse(ev.target.result); 
+                    localStorage.setItem(DB_KEY, ev.target.result); 
+                    Utils.toast("Restoring..."); 
+                    setTimeout(()=>location.reload(),800); 
+                } catch(err) { 
+                    Utils.toast("Invalid file", true); 
+                }
+            }; 
+            r.readAsText(f, "UTF-8");
+        }
+    };
+
+    // --- 6. DATA EXPORT MANAGERS ---
+    const CSVManager = {
+        import(e) {
+            const f = e.target.files[0]; if(!f) return; const r = new FileReader();
+            r.onload = ev => {
+                const t = [...new Set(ev.target.result.split(/[\r\n]+/).map(l => l.split(',')[0].trim()).filter(x => x && !['team','name'].includes(x.toLowerCase())))];
+                if(t.length > 0) { 
+                    const ta = document.querySelector('.div-teams'); 
+                    if(ta) { 
+                        ta.value = (ta.value.trim() ? ta.value.trim() + '\n' : '') + t.join('\n'); 
+                        UIRenderer.handleByesUI(); 
+                        StorageManager.saveState(); 
+                        Utils.toast(`Imported ${t.length} teams`); 
+                    } 
+                } else Utils.toast("No valid teams", true);
+            }; r.readAsText(f); e.target.value = '';
+        }
+    };
+
+    const ExportManager = {
+        exportCSV() {
+            if(State.itinerary.length===0) return;
+            let csv = "Date,Time,Session,Round,Match ID,Team 1,Score 1,,Score 2,Team 2,Venue\n";
+            State.itinerary.forEach(i => {
+                let d = isNaN(i.date) ? "TBD" : i.date.toLocaleDateString(); let t = Utils.formatTime(i.timeMins);
+                if(i.type === 'ceremony') csv += `"${d}","${t}","-","-","-","${i.name}","-","-","-","-","-"\n`;
+                else { let r = State.results[i.id]; csv += `"${d}","${t}","${i.sessionName}","${i.round}","${i.id}","${i.t1}","${r?r.score1:'-'}","VS","${r?r.score2:'-'}","${i.t2}","${i.ground}"\n`; }
+            });
+            const a = document.createElement('a'); a.href = URL.createObjectURL(new Blob([csv], {type:'text/csv'}));
+            const tName = document.getElementById('tourneyName')?.value || 'Data';
+            a.download = `${tName.replace(/\s+/g,'_')}.csv`; a.click();
+        }
+    };
+
+    // --- 7. UI RENDERER ---
+    const UIRenderer = {
+        formats: {
+            knockout: [{id:"single_elim",name:"Single Elim"}, {id:"double_elim",name:"Double Elim"}],
+            league: [{id:"single_league",name:"Single Round Robin"}, {id:"double_league",name:"Double Round Robin"}],
+            combination: [{id:"league_knockout",name:"League -> Knockout"}, {id:"knockout_league",name:"Knockout -> League"}, {id:"knockout_knockout",name:"KO -> KO"}, {id:"league_league",name:"League -> League"}],
+            swiss: [{id:"swiss_sys",name:"Swiss System"}]
+        },
+        updateSubTypes() {
+            const catEl = document.getElementById("tournamentCategory");
+            if (!catEl) return;
+            const cat = catEl.value || "knockout"; 
+            const sel = document.getElementById("tournamentType");
+            
+            if(sel) {
+                if (this.formats && this.formats[cat]) {
+                    sel.innerHTML = this.formats[cat].map(t => `<option value="${t.id}">${t.name}</option>`).join('');
+                } else {
+                    sel.innerHTML = '';
+                }
+            }
+            const addDivBtn = document.getElementById("addDivBtn");
+            if(addDivBtn) addDivBtn.classList.toggle("hidden", !['league','combination'].includes(cat));
+            this.handleByesUI();
+        },
+        switchTab(id) {
+            ['bracket','itinerary','results','standings'].forEach(t => {
+                const el = document.getElementById(`view-${t}`);
+                const tab = document.getElementById(`tab-${t}`);
+                
+                if(el && tab) { 
+                    if (t === id) {
+                        el.classList.remove('hidden', 'print-hidden');
+                        el.classList.add('print-visible');
+                        tab.classList.add('tab-active');
+                        tab.classList.remove('tab-inactive');
+                    } else {
+                        el.classList.add('hidden', 'print-hidden');
+                        el.classList.remove('print-visible');
+                        tab.classList.add('tab-inactive');
+                        tab.classList.remove('tab-active');
+                    }
+                }
+            });
+            const sm = document.getElementById('searchMatches');
+            if(sm) sm.classList.toggle('hidden', id!=='itinerary');
+            
+            const header = document.getElementById('printHeader');
+            if (header) {
+                const name = document.getElementById('tourneyName')?.value || "Tournament";
+                const typeNames = {
+                    'bracket': 'Tournament Bracket',
+                    'itinerary': 'Master Schedule',
+                    'results': 'Match Results',
+                    'standings': 'League Standings'
+                };
+                header.innerHTML = `<h1 class="text-3xl font-black uppercase tracking-tight">${name}</h1><p class="text-lg text-slate-500 uppercase font-bold tracking-widest mt-1">${typeNames[id] || 'Tournament View'}</p>`;
+            }
+        },
+        addDivision() {
+            const list = document.getElementById('divisionList');
+            if(!list) return;
+            const div = document.createElement('div');
+            div.className = 'division-item bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-600 rounded-xl p-3 shadow-sm relative mt-3 fade-in';
+            div.innerHTML = `<button onclick="this.parentElement.remove(); UTM.UIRenderer.handleByesUI(); UTM.StorageManager.saveState();" class="absolute top-2 right-2 text-slate-500 hover:text-red-600 font-bold w-6 h-6 bg-slate-100 dark:bg-slate-700 rounded-full flex items-center justify-center transition">✕</button><input type="text" class="div-name w-[85%] text-xs font-black bg-transparent border-b border-slate-200 dark:border-slate-600 mb-2 outline-none uppercase tracking-widest pb-1.5 text-slate-800 dark:text-slate-200" value="Pool ${String.fromCharCode(64+list.children.length+1)}" onchange="UTM.StorageManager.saveState()"><textarea class="div-teams w-full bg-slate-50 dark:bg-slate-900 border border-slate-100 dark:border-slate-700 rounded-lg p-2.5 outline-none text-sm custom-scrollbar focus:border-blue-400 transition font-mono whitespace-pre" rows="3" oninput="UTM.UIRenderer.handleByesUI(); UTM.StorageManager.saveState();"></textarea>`;
+            list.appendChild(div); StorageManager.saveState();
+        },
+        handleByesUI() {
+            const typeEl = document.getElementById("tournamentType");
+            const ui = document.getElementById("byeSetup");
+            if (!typeEl || !ui) return;
+            const fId = typeEl.value;
+            const tm = TournamentGenerator.getCleanedTeams().all;
+            if(['single_elim','double_elim'].includes(fId) && tm.length>1) {
+                let byes = TournamentGenerator.calculateByeSlots(tm.length);
+                if(byes.length>0) {
+                    ui.classList.remove("hidden"); 
+                    const cntText = document.getElementById("byeCountText");
+                    if(cntText) cntText.innerText = byes.length;
+                    let prev = {}; document.querySelectorAll('.bye-select').forEach(s => prev[s.dataset.index]=s.value);
+                    const container = document.getElementById("byeSlotContainer");
+                    if(container) {
+                        container.innerHTML = byes.map(b => `<div class="flex items-center justify-between bg-white dark:bg-slate-800 p-2.5 rounded-lg border border-indigo-100 dark:border-indigo-800/50 shadow-sm gap-3"><div class="flex flex-col w-[55%] min-w-0"><span class="text-[9px] font-black text-indigo-400 uppercase">Bye ${b.seq}</span><span class="text-xs font-bold text-slate-700 dark:text-slate-300 truncate">${b.pos}</span></div><select class="bye-select w-[45%] p-2 text-[11px] font-semibold text-slate-700 dark:text-slate-200 bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 rounded outline-none focus:border-indigo-500 shadow-inner" data-index="${b.index}" onchange="UTM.TournamentGenerator.preventDupes(this); UTM.StorageManager.saveState();"><option value="">-- Auto --</option>${tm.map(t=>`<option value="${t}" ${prev[b.index]===t?'selected':''}>${t}</option>`).join('')}</select></div>`).join('');
+                    }
+                } else ui.classList.add("hidden");
+            } else ui.classList.add("hidden");
+        },
+        renderExceptions() {
+            const el = document.getElementById('exceptionList');
+            if(!el) return;
+            el.innerHTML = State.exceptions.map((ex, i) => `<div class="flex justify-between items-center bg-white dark:bg-slate-800 p-2 rounded-lg border border-red-100 dark:border-red-900/30 text-xs text-red-800 dark:text-red-400 shadow-sm"><span class="font-bold">${ex.date} | ${ex.session==='All'?'Full Day Skip':'Skip '+ex.session}</span><button onclick="UTM.ScheduleEngine.removeException(${i})" class="text-red-500 bg-red-50 dark:bg-red-900/20 hover:bg-red-500 hover:text-white w-6 h-6 flex items-center justify-center rounded-md transition font-bold">✕</button></div>`).join('');
+        },
+        renderResults() {
+            let html = Object.keys(State.results).reverse().map(id => {
+                let r = State.results[id], w1 = r.score1>r.score2, w2 = r.score2>r.score1;
+                let txt = w1 ? `<span class="text-green-600 dark:text-green-400 font-bold">${r.t1} Wins</span>` : w2 ? `<span class="text-green-600 dark:text-green-400 font-bold">${r.t2} Wins</span>` : `<span class="text-slate-500 dark:text-slate-400 font-bold">Draw</span>`;
+                return `<div class="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 rounded-3xl shadow-sm p-6 hover:shadow-md transition active:scale-95 cursor-pointer flex flex-col min-w-0 match-row-item" onclick="UTM.MatchEngine.openCenter('${id}','${r.t1.replace(/'/g,"\\'")}','${r.t2.replace(/'/g,"\\'")}')"><div class="flex justify-between items-center border-b border-slate-100 dark:border-slate-700 pb-3 mb-4 shrink-0"><span class="text-[10px] font-black text-slate-500 dark:text-slate-400 uppercase tracking-widest bg-slate-100 dark:bg-slate-900 px-2.5 py-1 rounded-md border border-slate-200 dark:border-slate-700/50 flex-shrink-0">${id} - ${r.round}</span><span class="text-[10px] text-slate-400 font-bold ml-2 whitespace-nowrap">${r.date} • ${r.time}</span></div><div class="space-y-4 shrink-0"><div class="flex justify-between items-center"><div class="flex items-center gap-3 overflow-hidden min-w-0"><div class="w-8 h-8 rounded-full text-white text-xs font-bold flex items-center justify-center shrink-0 ${Utils.getColor(r.t1)}">${r.t1.charAt(0).toUpperCase()}</div><span class="font-bold ${w1?'text-slate-900 dark:text-white':'text-slate-500 dark:text-slate-400'} truncate">${r.t1}</span></div><span class="text-3xl font-black shrink-0 ml-4 ${w1?'text-slate-900 dark:text-white':'text-slate-300 dark:text-slate-600'}">${r.score1}</span></div><div class="flex justify-between items-center"><div class="flex items-center gap-3 overflow-hidden min-w-0"><div class="w-8 h-8 rounded-full text-white text-xs font-bold flex items-center justify-center shrink-0 ${Utils.getColor(r.t2)}">${r.t2.charAt(0).toUpperCase()}</div><span class="font-bold ${w2?'text-slate-900 dark:text-white':'text-slate-500 dark:text-slate-400'} truncate">${r.t2}</span></div><span class="text-3xl font-black shrink-0 ml-4 ${w2?'text-slate-900 dark:text-white':'text-slate-300 dark:text-slate-600'}">${r.score2}</span></div></div><div class="mt-5 pt-3 border-t border-slate-100 dark:border-slate-700 text-[11px] text-slate-500 dark:text-slate-400 flex justify-between min-w-0 shrink-0"><span class="truncate mr-2">📍 ${r.ground}</span><span class="shrink-0">${txt}</span></div></div>`;
+            }).join('');
+            const out = document.getElementById('resultsOutput');
+            if(out) out.innerHTML = html || `<div class="col-span-full text-center py-20 text-slate-400 dark:text-slate-500 font-bold">No completed matches.</div>`;
+        },
+        calcStandings() {
+            let s = {};
+            State.matches.forEach(m => {
+                if (m.t1 && !m.t1.startsWith('Winner') && m.t1 !== 'BYE' && !s[m.t1]) {
+                    s[m.t1] = { p: 0, w: 0, l: 0, d: 0, pf: 0, pa: 0, pd: 0, pts: 0 };
+                }
+                if (m.t2 && !m.t2.startsWith('Winner') && m.t2 !== 'BYE' && !s[m.t2]) {
+                    s[m.t2] = { p: 0, w: 0, l: 0, d: 0, pf: 0, pa: 0, pd: 0, pts: 0 };
+                }
+            });
+
+            Object.values(State.results).forEach(r => {
+                if(s[r.t1]) { s[r.t1].p++; s[r.t1].pf+=r.score1; s[r.t1].pa+=r.score2; s[r.t1].pd = s[r.t1].pf-s[r.t1].pa; }
+                if(s[r.t2]) { s[r.t2].p++; s[r.t2].pf+=r.score2; s[r.t2].pa+=r.score1; s[r.t2].pd = s[r.t2].pf-s[r.t2].pa; }
+                if(r.score1>r.score2) { if(s[r.t1]){s[r.t1].w++; s[r.t1].pts+=3;} if(s[r.t2]){s[r.t2].l++;} }
+                else if(r.score2>r.score1) { if(s[r.t2]){s[r.t2].w++; s[r.t2].pts+=3;} if(s[r.t1]){s[r.t1].l++;} }
+                else { if(s[r.t1]){s[r.t1].d++; s[r.t1].pts+=1;} if(s[r.t2]){s[r.t2].d++; s[r.t2].pts+=1;} }
+            });
+
+            let a = Object.keys(s).map(k => ({n:k, ...s[k]})).sort((a,b) => b.pts-a.pts || b.pd-a.pd || b.pf-a.pf);
+            const out = document.getElementById('standingsOutput');
+            if(out) out.innerHTML = `<table class="w-full text-left text-sm border border-slate-200 dark:border-slate-700 rounded-xl overflow-hidden shadow-sm"><thead class="bg-slate-100 dark:bg-slate-900/80 text-slate-600 dark:text-slate-400"><tr><th class="p-3">Rank</th><th class="p-3 w-1/3">Team</th><th class="p-3">P</th><th class="p-3">W</th><th class="p-3">D</th><th class="p-3">L</th><th class="p-3">PD</th><th class="p-3 font-black text-blue-600">PTS</th></tr></thead><tbody class="divide-y divide-slate-100 dark:divide-slate-700 bg-white dark:bg-slate-800">${a.map((t,i)=>`<tr><td class="p-3 font-bold">${i+1}</td><td class="p-3 font-bold flex items-center gap-2 min-w-0"><div class="w-4 h-4 rounded-full ${Utils.getColor(t.n)} shrink-0"></div><span class="truncate">${t.n}</span></td><td class="p-3">${t.p}</td><td class="p-3 text-green-600 font-bold">${t.w}</td><td class="p-3 text-yellow-600 font-bold">${t.d}</td><td class="p-3 text-red-500 font-bold">${t.l}</td><td class="p-3 font-mono font-bold">${t.pd>0?'+'+t.pd:t.pd}</td><td class="p-3 font-black text-blue-600 text-lg">${t.pts}</td></tr>`).join('')}</tbody></table>
+            <div class="mt-4 text-xs text-slate-500 dark:text-slate-400 bg-slate-50 dark:bg-slate-900/50 p-3 rounded-xl border border-slate-200 dark:border-slate-700">
+                <strong>* Tie-breaker Rules:</strong> 1. Total Points (PTS) &nbsp;➔&nbsp; 2. Point Difference (PD) &nbsp;➔&nbsp; 3. Points Scored (PF)
+            </div>`;
+        },
+        filterMatches(q) {
+            q = q.toLowerCase();
+            document.querySelectorAll('.match-row-item').forEach(r => r.style.display = r.innerText.toLowerCase().includes(q) ? 'flex' : 'none');
+        },
+        initDrag() {
+            const slider = document.querySelector('.bracket-scroll'); if(!slider) return;
+            let isDown = false, sX, sL, sY, sT;
+            slider.onmousedown = e => { isDown = true; slider.classList.add('grabbing-cursor'); sX = e.pageX - slider.offsetLeft; sY = e.pageY - slider.offsetTop; sL = slider.scrollLeft; sT = slider.scrollTop; };
+            slider.onmouseleave = slider.onmouseup = () => { isDown = false; slider.classList.remove('grabbing-cursor'); };
+            slider.onmousemove = e => { if(!isDown) return; e.preventDefault(); slider.scrollLeft = sL - (e.pageX - slider.offsetLeft - sX); slider.scrollTop = sT - (e.pageY - slider.offsetTop - sY); };
+        }
+    };
+
+    // --- 8. TOURNAMENT GENERATOR ---
+    const TournamentGenerator = {
+        getCleanedTeams() {
+            let divs = Array.from(document.querySelectorAll('.division-item')).map(d => ({ name: d.querySelector('.div-name').value.trim(), teams: d.querySelector('.div-teams').value.split(/[\n,]+/).map(t=>t.trim()).filter(t=>t) }));
+            let cnts = {}, all = [];
+            divs.forEach(d => d.teams.forEach(t => { let n = t; if(cnts[t]) { cnts[t]++; n=`${t} (${cnts[t]})`; } else cnts[t]=1; all.push(n); }));
+            return { divs, all };
+        },
+        calculateByeSlots(n) {
+            let pwr = Math.pow(2, Math.ceil(Math.log2(n))); if (n === 1) pwr = 2;
+            let NB = pwr - n, U = Math.ceil(n / 2);
+            let bArr = [], lb = n-1, ut = 0, lt = U, ub = U-1;
+            for(let i=0; i<NB; i++) {
+                if(i%4===0) bArr.push({seq:i+1, pos:"Bottom Lower", index:lb--});
+                else if(i%4===1) bArr.push({seq:i+1, pos:"Top Upper", index:ut++});
+                else if(i%4===2) bArr.push({seq:i+1, pos:"Top Lower", index:lt++});
+                else bArr.push({seq:i+1, pos:"Bottom Upper", index:ub--});
+            }
+            return bArr.sort((a,b)=>a.seq-b.seq);
+        },
+        preventDupes(sel) { if(sel.value) document.querySelectorAll('.bye-select').forEach(s => { if(s !== sel && s.value === sel.value) s.value = ""; }); },
+        shuffleRoster() {
+            document.querySelectorAll('.div-teams').forEach(ta => {
+                let lines = ta.value.split(/[\n,]+/).map(t=>t.trim()).filter(t=>t);
+                for(let i=lines.length-1; i>0; i--) { const j=Math.floor(Math.random()*(i+1)); [lines[i],lines[j]]=[lines[j],lines[i]]; }
+                ta.value = lines.join('\n');
+            });
+            UIRenderer.handleByesUI(); StorageManager.saveState(); Utils.toast("Mixed Roster!");
+        },
+        loadTemplate() {
+            const nameEl = document.getElementById('tourneyName'); if(nameEl) nameEl.value = "World Cup"; 
+            const sportEl = document.getElementById('tourneySport'); if(sportEl) sportEl.value = "Football";
+            const catEl = document.getElementById('tournamentCategory'); if(catEl) catEl.value = "combination"; 
+            UIRenderer.updateSubTypes(); 
+            const typeEl = document.getElementById('tournamentType'); if(typeEl) typeEl.value = "league_knockout";
+            
+            const listEl = document.getElementById('divisionList');
+            if(listEl) {
+                listEl.innerHTML = `<div class="division-item bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-600 rounded-xl p-3 shadow-sm relative"><input type="text" class="div-name w-full text-xs font-black bg-transparent border-b border-slate-200 dark:border-slate-600 mb-2 pb-1.5 uppercase tracking-widest text-slate-800 dark:text-slate-200 outline-none" value="Group A" onchange="UTM.StorageManager.saveState()"><textarea class="div-teams w-full bg-slate-50 dark:bg-slate-900 border border-slate-100 dark:border-slate-700 rounded-lg p-2.5 text-sm custom-scrollbar outline-none focus:border-blue-400 transition font-mono whitespace-pre" rows="4" oninput="UTM.UIRenderer.handleByesUI(); UTM.StorageManager.saveState();">Lions\nTigers\nBears\nWolves</textarea></div><div class="division-item bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-600 rounded-xl p-3 shadow-sm relative mt-3"><input type="text" class="div-name w-full text-xs font-black bg-transparent border-b border-slate-200 dark:border-slate-600 mb-2 pb-1.5 uppercase tracking-widest text-slate-800 dark:text-slate-200 outline-none" value="Group B" onchange="UTM.StorageManager.saveState()"><textarea class="div-teams w-full bg-slate-50 dark:bg-slate-900 border border-slate-100 dark:border-slate-700 rounded-lg p-2.5 text-sm custom-scrollbar outline-none focus:border-blue-400 transition font-mono whitespace-pre" rows="4" oninput="UTM.UIRenderer.handleByesUI(); UTM.StorageManager.saveState();">Eagles\nHawks\nFalcons\nRavens</textarea></div>`;
+            }
+            Utils.toast("Template Loaded"); UIRenderer.handleByesUI(); StorageManager.saveState();
+        },
+        generate() {
+            const catEl = document.getElementById("tournamentCategory");
+            const typeEl = document.getElementById("tournamentType");
+            const out = document.getElementById("scheduleOutput");
+            if (!catEl || !typeEl || !out) return;
+            
+            const cat = catEl.value; 
+            const fId = typeEl.value;
+            let { divs, all } = this.getCleanedTeams();
+            
+            State.matches=[]; State.itinerary=[]; State.results={}; State.colors={}; State.counter=1;
+            if(cat==='combination' && divs.length<2) return Utils.toast("Combination needs 2+ Pools", true);
+            if(all.length<2) return Utils.toast("Need 2+ teams", true);
+            
+            out.innerHTML = ""; out.className = "block text-slate-800 dark:text-slate-200 pointer-events-auto";
+            const resOut = document.getElementById('resultsOutput');
+            if(resOut) resOut.innerHTML = `<div class="col-span-full text-center py-20 text-slate-400 font-bold">No completed matches.</div>`;
+            const standOut = document.getElementById('standingsOutput');
+            if(standOut) standOut.innerHTML = '';
+
+            let wrap = document.createElement('div');
+            
+            if (cat === "combination") {
+                wrap.innerHTML += `<h2 class="text-xl font-black uppercase mb-4 mt-4 inline-block border-b-4 border-blue-500 pb-1">Phase 1: Pools</h2>`;
+                this.buildLG(divs, false, "P1", wrap); let adv=[];
+                if(['league_knockout','league_league'].includes(fId)) divs.forEach(d=> adv.push(`1st ${d.name}`, `2nd ${d.name}`));
+                else { divs.forEach(d=>adv.push(`Winner ${d.name}`)); }
+                wrap.innerHTML += `<h2 class="text-xl font-black uppercase mt-12 mb-4 inline-block border-b-4 border-yellow-500 pb-1">Phase 2: Championship</h2>`;
+                if(fId && fId.includes('knockout')) this.buildKO(adv, {}, "Finals", wrap); else this.buildLG([{name:"Finals", teams:adv}], false, "Finals", wrap);
+            } else if (cat.includes("elim") || cat === "knockout") {
+                let sB={}; document.querySelectorAll('.bye-select').forEach(s => {if(s.value) sB[s.dataset.index]=s.value;});
+                this.buildKO(all, sB, "", wrap);
+            } else if (cat === "league") { this.buildLG(divs, fId==='double_league', "", wrap); } 
+            else if (cat === "swiss") { this.buildSwiss(all, wrap); }
+
+            out.appendChild(wrap);
+            ScheduleEngine.build();
+            UIRenderer.switchTab('bracket');
+            ['printBtn','exportBtn','matchCountBadge','searchMatches'].forEach(id => {
+                let el = document.getElementById(id);
+                if(el) el.classList.remove('hidden', 'print-hidden');
+            });
+            const badge = document.getElementById('matchCountBadge');
+            if (badge) badge.innerText = `${State.matches.length} Matches`;
+            
+            const tabSt = document.getElementById('tab-standings');
+            if (tabSt) {
+                if(['league', 'swiss', 'combination'].includes(cat)) { tabSt.classList.remove('hidden', 'print-hidden'); UIRenderer.calcStandings(); }
+                else tabSt.classList.add('hidden', 'print-hidden');
+            }
+            
+            UIRenderer.initDrag(); StorageManager.saveState(); Utils.toast("Tournament Built!");
+        },
+        buildKO(teams, sByes, pfx, container) {
+            let n = teams.length;
+            let pwr = Math.pow(2, Math.ceil(Math.log2(n))); if(n === 1) pwr = 2;
+            let byes = this.calculateByeSlots(n);
+            let unS = teams.filter(t => !Object.values(sByes).includes(t));
+            let brk = new Array(n).fill(null); 
+            
+            byes.forEach(b => {
+                if(sByes[b.index]) { b.targetTeam = sByes[b.index]; } 
+                else { b.targetTeam = unS.shift(); }
+                brk[b.index] = { n: b.targetTeam, bye: true };
+            });
+
+            for (let i = 0; i < n; i++) {
+                if (!brk[i]) brk[i] = { n: unS.shift()||'TBD', bye: false };
+            }
+
+            let mM=[], idx=0;
+            while(idx < n) {
+                if(brk[idx].bye) { mM.push({t1:brk[idx].n, t2:null, bye:true}); idx++; }
+                else { mM.push({t1:brk[idx].n, t2:brk[idx+1]?.n, bye:false}); idx+=2; }
+            }
+
+            let H=90, G=16, d=H+G, mTop=0, totalH = Math.max((pwr/2)*(H+G) + 150, 400);
+            let html=`<div class="relative min-w-max pb-24 pr-24"><div class="flex flex-row gap-[64px] pl-4 pt-10 items-start min-w-max" style="height:${totalH}px;">`;
+            
+            for(let r=1; r<=Math.log2(pwr); r++) {
+                let rt = mM.length===1?"FINAL":mM.length===2?"SEMI-FINAL":mM.length===4?"QUARTER-FINAL":`Round ${r}`, vS = d/2;
+                html += `<div class="flex flex-col w-[260px] shrink-0 relative h-full" style="gap:${d-H}px; padding-top:${mTop}px;"><h4 class="absolute -top-10 w-full text-center font-black text-slate-400 uppercase text-[11px] tracking-widest">${rt}</h4>`;
+                
+                for(let i=0; i<mM.length; i++) {
+                    let m=mM[i], isT=i%2===0, nxt=r<Math.log2(pwr);
+                    if(!m.bye) { m.id=`M${State.counter++}`; State.matches.push({id:m.id, t1:String(m.t1||'TBD'), t2:String(m.t2||'TBD'), round:pfx?`${pfx} - ${rt}`:rt, format:'ko'}); m.w=`Winner ${m.id}`; } 
+                    else m.w=m.t1;
+
+                    let cHtml = !nxt ? `<div class="absolute right-[-32px] w-[32px] h-[3px] bg-slate-400 dark:bg-slate-600 z-0" style="top:44px;"></div>` : `<div class="absolute right-[-32px] w-[32px] h-[3px] bg-slate-400 dark:bg-slate-600 z-0" style="top:44px;"></div><div class="absolute right-[-32px] w-[3px] bg-slate-400 dark:bg-slate-600 z-0" style="${isT?'top:44px;':'bottom:43px;'} height:${vS+3}px;"></div>`;
+                    let lHtml = r>1 ? `<div class="absolute left-[-32px] w-[32px] h-[3px] bg-slate-400 dark:bg-slate-600 z-0" style="top:44px;"></div>` : '';
+                    let clk = m.bye?"":`onclick="UTM.MatchEngine.openCenter('${m.id}','${String(m.t1).replace(/'/g,"\\'")}','${String(m.t2).replace(/'/g,"\\'")}')"`;
+                    let w1=m.t1?.startsWith('Winner M')?m.t1.replace('Winner ',''):'', w2=m.t2?.startsWith('Winner M')?m.t2.replace('Winner ',''):'';
+
+                    html += `<div class="relative w-[260px] h-[90px] shrink-0 group flex-col match-row-item">${lHtml}${cHtml}<div class="absolute inset-0 bg-white dark:bg-slate-800 border-2 border-slate-300 dark:border-slate-600 rounded-[14px] shadow-sm flex flex-col z-10 overflow-hidden ${m.bye?'':'cursor-pointer hover:border-blue-400 dark:hover:border-blue-500 hover:shadow-md transition active:scale-95'}" ${clk}><div class="bg-slate-100 dark:bg-slate-900/60 px-3 h-[24px] border-b border-slate-200 dark:border-slate-700 flex items-center justify-end shrink-0"><span class="text-[9px] font-bold text-slate-400 uppercase tracking-widest">${m.bye?'Auto Advance':`Match ${m.id.replace('M','')}`}</span></div><div class="flex-1 flex items-center justify-between px-3 border-b border-slate-200 dark:border-slate-700 bg-white dark:bg-slate-800 min-w-0 shrink-0"><div class="flex items-center gap-2 overflow-hidden min-w-0"><div class="w-1 h-4 rounded-sm shrink-0 color-slot-line ${Utils.getColor(m.t1)}" ${w1?`data-wait="${w1}"`:''}></div><span class="text-[13px] font-bold truncate name-slot ${w1?'text-slate-400 italic dark:text-slate-500':'text-slate-800 dark:text-slate-200'}" ${w1?`data-wait="${w1}"`:''}>${m.t1||'TBD'}</span></div><div id="br-${m.id}-s1" class="w-5 h-5 rounded-md bg-slate-50 dark:bg-slate-900 shrink-0 flex items-center justify-center text-[10px] font-bold shadow-inner"></div></div>${m.bye?`<div class="flex-1 flex items-center px-3 bg-slate-50/50 dark:bg-slate-800/50 shrink-0"><span class="text-[11px] font-bold text-slate-400 pl-3 opacity-60">BYE</span></div>`:`<div class="flex-1 flex items-center justify-between px-3 bg-white dark:bg-slate-800 min-w-0 shrink-0"><div class="flex items-center gap-2 overflow-hidden min-w-0"><div class="w-1 h-4 rounded-sm shrink-0 color-slot-line ${Utils.getColor(m.t2)}" ${w2?`data-wait="${w2}"`:''}></div><span class="text-[13px] font-bold truncate name-slot ${w2?'text-slate-400 italic dark:text-slate-500':'text-slate-800 dark:text-slate-200'}" ${w2?`data-wait="${w2}"`:''}>${m.t2||'TBD'}</span></div><div id="br-${m.id}-s2" class="w-5 h-5 rounded-md bg-slate-50 dark:bg-slate-900 shrink-0 flex items-center justify-center text-[10px] font-bold shadow-inner"></div></div>`}</div></div>`;
+                }
+                html += `</div>`;
+                
+                if(mM.length===1) {
+                    let wId = String(mM[0].w).replace('Winner ','');
+                    html += `<div class="flex flex-col w-[260px] shrink-0 relative h-full" style="padding-top:${mTop}px;"><h4 class="absolute -top-10 w-full text-center font-black text-yellow-500 uppercase text-[11px] drop-shadow-sm">CHAMPION</h4><div class="relative w-[260px] h-[90px] shrink-0 group match-row-item"><div class="absolute left-[-32px] w-[32px] h-[3px] bg-slate-400 dark:bg-slate-600 z-0" style="top:44px;"></div><div class="absolute inset-0 bg-gradient-to-b from-yellow-50 to-white dark:from-yellow-900/20 dark:to-slate-800 border-[3px] border-yellow-400 dark:border-yellow-600/60 rounded-2xl shadow-xl flex flex-col items-center justify-center p-3 z-10 transform hover:scale-105 transition-transform cursor-default overflow-hidden"><div class="text-4xl mb-1 drop-shadow-md">🏆</div><div class="text-[13px] font-black text-yellow-800 dark:text-yellow-400 text-center w-full truncate name-slot text-slate-400 italic" data-wait="${wId}">${mM[0].w}</div></div></div></div>`; break;
+                }
+                mTop += vS; d *= 2; let t=[]; for(let i=0;i<mM.length;i+=2) t.push({t1:mM[i].w, t2:mM[i+1].w, bye:false}); mM=t;
+            }
+            container.innerHTML += html + `</div></div>`;
+        },
+        buildLG(divs, isDouble, pfx, container) {
+            let html = `<div class="flex gap-6 h-full pb-4 p-2 min-w-max overflow-visible">`;
+            divs.forEach(d => {
+                let tm=d.teams, n=tm.length, pt=[...tm]; if(n%2!==0){pt.push("BYE"); n++;}
+                let rounds = n - 1; let mult = isDouble ? 2 : 1;
+
+                html += `<div class="flex flex-col min-w-[360px] w-[360px] bg-white dark:bg-slate-800 border-2 border-slate-300 dark:border-slate-700/60 rounded-2xl shadow-sm shrink-0 overflow-hidden"><div class="bg-slate-100 dark:bg-slate-900/80 border-b-2 border-slate-300 dark:border-slate-700 font-black px-5 py-3.5 text-sm text-center uppercase tracking-widest text-slate-800 dark:text-slate-200">${d.name}</div><div class="p-5 space-y-6 custom-scrollbar overflow-y-auto">`;
+                for(let it=0; it<mult; it++) {
+                    let cur=[...pt], leg=isDouble?`Leg ${it+1}`:'';
+                    for(let r=0; r<rounds; r++) {
+                        html += `<div class="space-y-3"><div class="flex justify-between text-[11px] font-bold text-slate-400 uppercase border-b dark:border-slate-700 pb-1.5 shrink-0"><span>Round ${(it*rounds)+r+1}</span><span>${leg}</span></div>`;
+                        for(let i=0; i<n/2; i++) {
+                            let t1=cur[i], t2=cur[n-1-i]; if(it===1 && t1!=="BYE" && t2!=="BYE") [t1,t2]=[t2,t1];
+                            if(t1==="BYE"||t2==="BYE") {
+                                let pT=t1==="BYE"?t2:t1; 
+                                html += `<div class="bg-white dark:bg-slate-800 border-2 border-slate-300 dark:border-slate-600 rounded-[14px] shadow-sm flex flex-col h-[90px] shrink-0 overflow-hidden match-row-item"><div class="bg-slate-100 dark:bg-slate-900/60 px-3 py-1 border-b border-slate-200 dark:border-slate-700 flex justify-end items-center shrink-0"><span class="text-[9px] font-bold text-slate-400 uppercase tracking-widest">Auto Advance</span></div><div class="flex-1 flex items-center px-3 border-b border-slate-200 dark:border-slate-700 gap-2.5 min-w-0"><div class="w-5 h-5 rounded-full text-white text-[10px] font-bold flex items-center justify-center shrink-0 ${Utils.getColor(pT)}">${pT.charAt(0).toUpperCase()}</div><span class="text-[13px] font-bold text-slate-800 dark:text-slate-200 truncate">${pT}</span></div><div class="flex-1 px-3 flex items-center bg-slate-50/50 dark:bg-slate-800/50"><span class="text-[11px] font-bold text-slate-400 ml-10 opacity-60">BYE</span></div></div>`;
+                            } else {
+                                let mI=`M${State.counter++}`; State.matches.push({id:mI, t1:String(t1), t2:String(t2), round:`${pfx||d.name} R${(it*rounds)+r+1}`, format:'lg'});
+                                html += `<div class="bg-white dark:bg-slate-800 border-2 border-slate-300 dark:border-slate-600 rounded-[14px] shadow-sm flex flex-col h-[90px] shrink-0 overflow-hidden cursor-pointer hover:border-blue-400 dark:hover:border-blue-500 transition active:scale-95 match-row-item" onclick="UTM.MatchEngine.openCenter('${mI}', '${String(t1).replace(/'/g,"\\'")}','${String(t2).replace(/'/g,"\\'")}')"><div class="bg-slate-100 dark:bg-slate-900/60 px-3 py-1 border-b border-slate-200 dark:border-slate-700 flex justify-end items-center shrink-0"><span class="text-[9px] font-bold text-slate-400 uppercase tracking-widest">Match ${mI.replace('M','')}</span></div><div class="flex-1 flex items-center justify-between px-3 border-b border-slate-200 dark:border-slate-700 min-w-0 bg-white dark:bg-slate-800"><div class="flex items-center gap-2.5 min-w-0"><div class="w-5 h-5 rounded-full text-white text-[10px] font-bold flex items-center justify-center shrink-0 ${Utils.getColor(t1)}">${t1.charAt(0).toUpperCase()}</div><span class="text-[13px] font-bold text-slate-800 dark:text-slate-200 truncate">${t1}</span></div><div id="br-${mI}-s1" class="w-5 h-5 bg-slate-50 dark:bg-slate-900 rounded flex items-center justify-center text-[10px] shrink-0 font-bold"></div></div><div class="flex-1 flex items-center justify-between px-3 min-w-0 bg-white dark:bg-slate-800"><div class="flex items-center gap-2.5 min-w-0"><div class="w-5 h-5 rounded-full text-white text-[10px] font-bold flex items-center justify-center shrink-0 ${Utils.getColor(t2)}">${t2.charAt(0).toUpperCase()}</div><span class="text-[13px] font-bold text-slate-800 dark:text-slate-200 truncate">${t2}</span></div><div id="br-${mI}-s2" class="w-5 h-5 bg-slate-50 dark:bg-slate-900 rounded flex items-center justify-center text-[10px] shrink-0 font-bold"></div></div></div>`;
+                            }
+                        }
+                        html += `</div>`; cur.splice(1,0,cur.pop());
+                    }
+                }
+                html += `</div></div>`;
+            });
+            container.innerHTML += html + `</div>`;
+        },
+        buildSwiss(teams, container) {
+            let html = `<div class="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 max-w-6xl mx-auto p-6">`;
+            for(let i=0; i<teams.length; i+=2) {
+                let t1=String(teams[i]), t2=teams[i+1]?String(teams[i+1]):null;
+                if(!t2) html+=`<div class="bg-slate-100 dark:bg-slate-800 border-2 border-dashed border-slate-300 dark:border-slate-600 p-4 rounded-xl text-center font-bold text-slate-500 h-[90px] flex items-center justify-center match-row-item">${t1} gets a BYE</div>`;
+                else {
+                    let mId=`M${State.counter++}`; State.matches.push({id:mId,t1,t2,round:'Swiss R1',format:'sw'});
+                    html+=`<div class="bg-white dark:bg-slate-800 border-2 border-slate-300 dark:border-slate-600 rounded-[14px] shadow-sm flex flex-col h-[90px] overflow-hidden cursor-pointer hover:border-blue-400 dark:hover:border-blue-500 active:scale-95 transition min-w-0 match-row-item" onclick="UTM.MatchEngine.openCenter('${mId}','${t1.replace(/'/g,"\\'")}','${t2.replace(/'/g,"\\'")}')"><div class="bg-slate-100 dark:bg-slate-900/60 px-3 h-[24px] border-b border-slate-200 dark:border-slate-700 flex justify-end items-center shrink-0"><span class="text-[9px] font-bold text-slate-400 uppercase tracking-widest">Match ${mId.replace('M','')}</span></div><div class="flex-1 flex items-center justify-between px-3 border-b border-slate-200 dark:border-slate-700 min-w-0 shrink-0 bg-white dark:bg-slate-800"><div class="flex gap-2 items-center min-w-0"><div class="w-1 h-4 rounded shrink-0 ${Utils.getColor(t1)}"></div><span class="text-[13px] font-bold text-slate-800 dark:text-slate-200 truncate">${t1}</span></div><div id="br-${mId}-s1" class="w-5 h-5 bg-slate-50 dark:bg-slate-900 rounded flex items-center justify-center text-[10px] shrink-0 font-bold"></div></div><div class="flex-1 flex items-center justify-between px-3 min-w-0 shrink-0 bg-white dark:bg-slate-800"><div class="flex gap-2 items-center min-w-0"><div class="w-1 h-4 rounded shrink-0 ${Utils.getColor(t2)}"></div><span class="text-[13px] font-bold text-slate-800 dark:text-slate-200 truncate">${t2}</span></div><div id="br-${mId}-s2" class="w-5 h-5 bg-slate-50 dark:bg-slate-900 rounded flex items-center justify-center text-[10px] shrink-0 font-bold"></div></div></div>`;
+                }
+            }
+            container.innerHTML += html + `</div>`;
+        }
+    };
+
+    // --- 9. SCHEDULE ENGINE ---
+    const ScheduleEngine = {
+        addException() {
+            let d = document.getElementById('exceptionDate').value, s = document.getElementById('exceptionSession').value;
+            if(d && !State.exceptions.some(e => e.date === d && e.session === s)) {
+                State.exceptions.push({date: d, session: s}); UIRenderer.renderExceptions(); StorageManager.saveState();
+            }
+        },
+        removeException(i) { State.exceptions.splice(i, 1); UIRenderer.renderExceptions(); StorageManager.saveState(); },
+        build() {
+            const out = document.getElementById("itineraryOutput");
+            if(State.matches.length===0) return out.innerHTML = `<div class="text-slate-500 text-center pt-10 font-bold">Generate bracket first.</div>`;
+
+            let sDate = Utils.parseDate(document.getElementById('startDate').value), eDate = Utils.parseDate(document.getElementById('endDate').value);
+            if (eDate.getTime() < sDate.getTime()) { eDate = new Date(sDate.getTime()); document.getElementById('endDate').value = Utils.toYMD(eDate); }
+            
+            let currP = new Date(sDate.getFullYear(), sDate.getMonth(), sDate.getDate(), 12,0,0); 
+            let endP = new Date(eDate.getFullYear(), eDate.getMonth(), eDate.getDate(), 12,0,0);
+            let tDays = Math.round((endP.getTime()-currP.getTime())/86400000)+1;
+
+            let gRaw = document.getElementById('groundNames').value.trim()||"1";
+            let gList = !isNaN(gRaw) ? Array.from({length:parseInt(gRaw)},(_,i)=>`Venue ${i+1}`) : gRaw.split(',').map(s=>s.trim()).filter(s=>s);
+            if(gList.length===0) gList.push("Main Venue");
+
+            const dur = parseInt(document.getElementById('matchDuration').value)||60, buf = parseInt(document.getElementById('bufferDuration').value)||10, rst = parseInt(document.getElementById('restDuration').value)||30;
+            const op = Utils.parseTime(document.getElementById('openingTime')?.value||"08:00"), cp = Utils.parseTime(document.getElementById('closingTime')?.value||"18:00");
+
+            let sess = [];
+            ['m','a','e'].forEach(x => {
+                let sEl = document.getElementById(x+'Start'), eEl = document.getElementById(x+'End');
+                if(sEl && eEl) {
+                    let s = Utils.parseTime(sEl.value), e = Utils.parseTime(eEl.value);
+                    if(s<e) sess.push({s, e, n: x==='m'?'Morning':x==='a'?'Afternoon':'Evening'});
+                }
+            });
+            if(sess.length===0) sess = [{s: 540, e: 1020, n: "Full Day"}];
+
+            let itin = [{ type: 'ceremony', name: 'Opening Ceremony', date: new Date(currP), timeMins: op, duration: 60 }];
+            let currYMD = Utils.toYMD(currP), gFree = new Array(gList.length).fill(0), tNext = {};
+            let remM = State.matches.length, remD = tDays, dLimit = Math.ceil(remM/Math.max(1,remD)), dDone = 0;
+
+            for (let m of State.matches) {
+                let scheduled = false, safe = 0;
+                while(!scheduled && safe<1000) {
+                    safe++;
+                    if(dDone >= dLimit && remD > 1) {
+                        currP.setDate(currP.getDate()+1); currYMD = Utils.toYMD(currP);
+                        gFree.fill(0); remD--; remM-=dDone; dDone=0; dLimit=Math.ceil(remM/Math.max(1,remD));
+                    }
+                    
+                    let eT = sess[0].s;
+                    let t1R = (tNext[m.t1] && tNext[m.t1].d===currYMD) ? tNext[m.t1].t : 0;
+                    let t2R = (tNext[m.t2] && tNext[m.t2].d===currYMD) ? tNext[m.t2].t : 0;
+                    let reqT = Math.max(eT, t1R, t2R);
+
+                    let sG = -1, bestT = 9999;
+                    for(let g=0; g<gList.length; g++) {
+                        let gR = Math.max(reqT, gFree[g]);
+                        let actSess = sess.filter(s => !State.exceptions.some(ex => ex.date === currYMD && (ex.session === 'All' || ex.session === s.n)));
+                        let sFit = null;
+                        for (let s of actSess) { if (gR >= s.s && (gR + dur) <= s.e) { sFit = {o: gR, s}; break; } if (gR < s.s && (s.s + dur) <= s.e) { sFit = {o: s.s, s}; break; } }
+                        
+                        if(sFit) { let aT = sFit.o; if(aT < bestT) { bestT = aT; sG = g; } }
+                    }
+
+                    if(sG !== -1) {
+                        let actSess = sess.filter(s => !State.exceptions.some(ex => ex.date === currYMD && (ex.session === 'All' || ex.session === s.n)));
+                        let sObj = actSess.find(s => bestT>=s.s && bestT<=s.e) || sess[0];
+                        itin.push({ type: 'match', id: m.id, t1: String(m.t1), t2: String(m.t2), round: m.round, date: new Date(currP), timeMins: bestT, ground: gList[sG], sessionName: sObj.n });
+                        let fT = bestT + dur; gFree[sG] = fT + buf; let nR = fT + rst;
+                        tNext[m.t1] = {d: currYMD, t: nR}; tNext[m.t2] = {d: currYMD, t: nR}; tNext[`Winner ${m.id}`] = {d: currYMD, t: nR};
+                        dDone++; scheduled = true;
+                    } else {
+                        if (safe >= 990) {
+                            sG = 0; bestT = reqT;
+                            itin.push({ type: 'match', id: m.id, t1: String(m.t1), t2: String(m.t2), round: m.round, date: new Date(currP), timeMins: bestT, ground: gList[sG], sessionName: "Overtime" });
+                            let fT = bestT + dur; gFree[sG] = fT + buf; let nR = fT + rst;
+                            tNext[m.t1] = {d: currYMD, t: nR}; tNext[m.t2] = {d: currYMD, t: nR}; tNext[`Winner ${m.id}`] = {d: currYMD, t: nR};
+                            dDone++; scheduled = true;
+                        } else {
+                            currP.setDate(currP.getDate()+1); currYMD = Utils.toYMD(currP); gFree.fill(0); 
+                            if(remD>1){ remD--; remM-=dDone; dLimit=Math.ceil(remM/Math.max(1,remD)); } dDone=0;
+                        }
+                    }
+                }
+            }
+            itin.push({ type: 'ceremony', name: 'Closing Ceremony & Awards', date: new Date(Math.max(endP.getTime(), currP.getTime())), timeMins: cp, duration: 60 });
+            State.itinerary = itin; this.render();
+        },
+        render() {
+            let html = '<div class="pb-10">'; let cD = '';
+            State.itinerary.sort((a,b) => { if(isNaN(a.date)||isNaN(b.date))return 0; return a.date.getTime()===b.date.getTime() ? a.timeMins-b.timeMins : a.date.getTime()-b.date.getTime(); });
+            let dCnt = 1;
+            State.itinerary.forEach(i => {
+                if(isNaN(i.date)) return; let dS = i.date.toDateString();
+                if(dS !== cD) {
+                    let dD = "TBD"; try { dD = i.date.toLocaleDateString(undefined, {weekday:'short',month:'short',day:'numeric',year:'numeric'}); } catch(e) { dD=dS; }
+                    html += `<div class="mt-8 mb-4 border-b-2 border-slate-200 dark:border-slate-700 pb-2 flex justify-between items-end page-break-avoid"><h3 class="text-xl font-black text-slate-800 dark:text-white uppercase tracking-tight">Day ${dCnt} <span class="text-sm text-slate-400 font-bold ml-2 hidden sm:inline">(${dD})</span></h3></div>`; cD = dS; dCnt++;
+                }
+
+                if (i.type === 'ceremony') {
+                    html += `<div class="bg-blue-50 dark:bg-blue-900/20 border border-blue-100 dark:border-blue-800 p-4 rounded-2xl shadow-sm flex items-center gap-4 mb-3 page-break-avoid match-row-item"><div class="bg-white dark:bg-slate-800 p-3 rounded-xl shadow-sm border border-slate-100 dark:border-slate-700 text-2xl">🎉</div><div><div class="text-[10px] text-blue-500 dark:text-blue-400 font-bold uppercase tracking-widest">${Utils.formatTime(i.timeMins)}</div><div class="font-bold text-slate-800 dark:text-white text-lg">${i.name}</div></div></div>`;
+                } else {
+                    let t1Str = String(i.t1 || 'TBD'), t2Str = String(i.t2 || 'TBD');
+                    let color1 = Utils.getColor(t1Str), color2 = Utils.getColor(t2Str);
+                    let isW1 = t1Str.startsWith('Winner') || t1Str.startsWith('1st') || t1Str.startsWith('2nd');
+                    let isW2 = t2Str.startsWith('Winner') || t2Str.startsWith('1st') || t2Str.startsWith('2nd');
+                    let w1 = isW1 ? t1Str.replace('Winner ', '') : ''; let w2 = isW2 ? t2Str.replace('Winner ', '') : '';
+                    let hasRes = State.results[i.id], s1Text = hasRes ? hasRes.score1 : "", s2Text = hasRes ? hasRes.score2 : "";
+                    let sCls = hasRes ? "bg-blue-50 dark:bg-blue-900/40 text-blue-800 dark:text-blue-300 border-blue-200 dark:border-blue-700" : "hidden";
+                    
+                    html += `<div class="bg-white dark:bg-slate-800 border border-slate-200 dark:border-slate-700 p-4 sm:p-5 rounded-3xl shadow-sm flex flex-col md:flex-row md:items-center justify-between gap-4 mb-3 page-break-avoid transition-all hover:border-blue-400 dark:hover:border-blue-500 hover:shadow-md cursor-pointer active:scale-[0.98] match-row-item" onclick="UTM.MatchEngine.openCenter('${i.id}', '${t1Str.replace(/'/g, "\\'")}', '${t2Str.replace(/'/g, "\\'")}')">
+                        <div class="flex items-center gap-3 md:w-1/4 shrink-0"><div class="bg-slate-50 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-800 dark:text-slate-200 text-sm font-bold px-3 py-2 rounded-xl text-center min-w-[90px] shadow-inner">${Utils.formatTime(i.timeMins)}</div><div class="text-xs"><div class="font-bold text-slate-700 dark:text-slate-300 truncate w-32">${i.ground || 'TBA'}</div><div class="text-[10px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-widest">${i.sessionName}</div></div></div>
+                        <div class="flex-grow flex items-center justify-center gap-2 sm:gap-3 w-full"><div class="w-[45%] flex items-center justify-end gap-2 overflow-hidden"><span class="text-right font-bold ${isW1?'text-slate-400 italic dark:text-slate-500':'text-slate-800 dark:text-slate-200'} md:text-[15px] truncate name-slot">${t1Str}</span><div class="w-7 h-7 rounded-full text-white text-[11px] font-bold flex items-center justify-center ${color1} shadow-inner shrink-0 color-slot-circle">${isW1?'?':t1Str.charAt(0).toUpperCase()}</div><div id="it-${i.id}-s1" class="w-8 h-8 border dark:border-slate-600 rounded-xl shrink-0 flex items-center justify-center font-bold sm:ml-2 text-sm ${sCls}">${s1Text}</div></div><div class="bg-slate-100 dark:bg-slate-900 border border-slate-200 dark:border-slate-700 text-slate-500 dark:text-slate-400 text-[10px] font-black px-2 py-1 rounded-md shrink-0 ${hasRes?'hidden':''}" id="it-${i.id}-vs">VS</div><div class="w-[45%] flex items-center justify-start gap-2 overflow-hidden"><div id="it-${i.id}-s2" class="w-8 h-8 border dark:border-slate-600 rounded-xl shrink-0 flex items-center justify-center font-bold sm:mr-2 text-sm ${sCls}">${s2Text}</div><div class="w-7 h-7 rounded-full text-white text-[11px] font-bold flex items-center justify-center ${color2} shadow-inner shrink-0 color-slot-circle">${isW2?'?':t2Str.charAt(0).toUpperCase()}</div><span class="text-left font-bold ${isW2?'text-slate-400 italic dark:text-slate-500':'text-slate-800 dark:text-slate-200'} md:text-[15px] truncate name-slot">${t2Str}</span></div></div>
+                        <div class="md:w-1/4 text-right shrink-0 flex md:flex-col justify-between md:justify-end items-center md:items-end"><span class="block text-[9px] font-bold text-slate-400 dark:text-slate-500 uppercase tracking-widest mb-1 md:mb-1">${i.round}</span><span class="text-[11px] font-bold text-slate-700 dark:text-slate-300 bg-slate-50 dark:bg-slate-900 px-2.5 py-1 rounded-md border border-slate-200 dark:border-slate-700 inline-block uppercase tracking-widest shadow-sm">${i.id}</span></div>
+                    </div>`;
+            }
+        });
+        document.getElementById('itineraryOutput').innerHTML = html + '</div>';
+    }
+    };
+
+    // --- 10. LIVE MATCH CENTER ---
+    const MatchEngine = {
+        formatTimer(ms) {
+            let h = Math.floor(ms / 3600000);
+            let m = Math.floor((ms % 3600000) / 60000);
+            let s = Math.floor((ms % 60000) / 1000);
+            let msDigit = Math.floor(ms % 1000); // 3 digits
+            return `${h.toString().padStart(2, '0')}:${m.toString().padStart(2, '0')}:${s.toString().padStart(2, '0')}:${msDigit.toString().padStart(3, '0')}`;
+        },
+        openCenter(id, t1, t2) {
+            document.getElementById('matchModal').classList.remove('hidden'); document.getElementById('modalMatchId').innerText = id; aMId = id;
+            let m = State.matches.find(x => x.id === id); cT1 = String(m?m.t1:t1); cT2 = String(m?m.t2:t2);
+            document.getElementById('modalT1').innerText = cT1; document.getElementById('modalT2').innerText = cT2;
+            let cC1 = Utils.getColor(cT1), cC2 = Utils.getColor(cT2);
+            document.getElementById('modalColor1').className = `absolute top-0 left-0 w-full h-1 ${cC1}`; document.getElementById('modalColor2').className = `absolute top-0 left-0 w-full h-1 ${cC2}`;
+            document.getElementById('modalIcon1').className = `w-10 h-10 mx-auto rounded-full text-white flex items-center justify-center text-lg font-black mb-2 shadow-sm border-2 border-white dark:border-slate-700 shrink-0 ${cC1}`; document.getElementById('modalIcon1').innerText = cT1.startsWith('Winner') ? '?' : cT1.charAt(0).toUpperCase();
+            document.getElementById('modalIcon2').className = `w-10 h-10 mx-auto rounded-full text-white flex items-center justify-center text-lg font-black mb-2 shadow-sm border-2 border-white dark:border-slate-700 shrink-0 ${cC2}`; document.getElementById('modalIcon2').innerText = cT2.startsWith('Winner') ? '?' : cT2.charAt(0).toUpperCase();
+            
+            if(State.results[id]) {
+                document.getElementById('modalCompletedOverlay').classList.remove('hidden');
+                sc1 = State.results[id].score1; sc2 = State.results[id].score2; f1 = State.results[id].fouls1||0; f2 = State.results[id].fouls2||0;
+                document.getElementById('modalScore1').innerText = sc1; document.getElementById('modalScore2').innerText = sc2;
+                document.getElementById('modalFouls1').innerText = f1; document.getElementById('modalFouls2').innerText = f2;
+                document.getElementById('modalTimer').innerText = State.results[id].duration || "00:00:00:000";
+                document.getElementById('matchNotes').value = State.results[id].notes || '';
+            } else { 
+                document.getElementById('modalCompletedOverlay').classList.add('hidden'); 
+                UTM.MatchEngine.reset(); 
+            }
+        },
+        closeCenter() { 
+            document.getElementById('matchModal').classList.add('hidden'); 
+            if(timerInt) clearInterval(timerInt); 
+            mRun = false; 
+            StorageManager.saveState(); 
+        },
+        updateScore(n, v) { 
+            if(n===1){ sc1=Math.max(0,sc1+v); document.getElementById('modalScore1').innerText=sc1; if(v>0) UTM.MatchEngine.logEvent(`PTS ${cT1}`,'bg-blue-50 dark:bg-blue-900/30 text-blue-800 dark:text-blue-300'); }
+            else { sc2=Math.max(0,sc2+v); document.getElementById('modalScore2').innerText=sc2; if(v>0) UTM.MatchEngine.logEvent(`PTS ${cT2}`,'bg-green-50 dark:bg-green-900/30 text-green-800 dark:text-green-300'); }
+        },
+        updateFoul(n, v) {
+            if(n===1){ f1=Math.max(0,f1+v); document.getElementById('modalFouls1').innerText=f1; UTM.MatchEngine.logEvent(`FOUL ${cT1}`,'bg-red-50 dark:bg-red-900/30 text-red-600 dark:text-red-400 font-bold'); }
+            else { f2=Math.max(0,f2+v); document.getElementById('modalFouls2').innerText=f2; UTM.MatchEngine.logEvent(`FOUL ${cT2}`,'bg-red-50 dark:bg-red-900/30 text-red-600 dark:text-red-400 font-bold'); }
+        },
+        toggleTimer() {
+            const btn = document.getElementById('timerBtn');
+            if(mRun) {
+                mRun = false;
+                if(timerInt) { clearInterval(timerInt); timerInt = null; }
+                btn.innerText = "RESUME"; 
+                btn.className = "bg-blue-600 text-white py-2 rounded-lg font-black shadow-sm hover:bg-blue-700 active:scale-95 transition uppercase text-[10px]";
+                document.getElementById('modalLiveDot').classList.remove('animate-pulse'); 
+                UTM.MatchEngine.logEvent("Match Paused", "bg-yellow-50 dark:bg-yellow-900/30 text-yellow-800 dark:text-yellow-300");
+            } else {
+                let msg = document.getElementById('noEventsMsg'); if(msg) msg.style.display = 'none'; 
+                mRun = true; 
+                btn.innerText = "PAUSE"; 
+                btn.className = "bg-red-600 text-white py-2 rounded-lg font-black shadow-sm hover:bg-red-700 active:scale-95 transition uppercase text-[10px]";
+                document.getElementById('modalLiveDot').classList.add('animate-pulse'); 
+                UTM.MatchEngine.logEvent(elapsedTime === 0 ? "Match Started" : "Match Resumed", "bg-purple-50 dark:bg-purple-900/30 text-purple-800 dark:text-purple-300");
+                
+                startTime = Date.now() - elapsedTime;
+                timerInt = setInterval(() => { 
+                    elapsedTime = Date.now() - startTime;
+                    const timerEl = document.getElementById('modalTimer');
+                    if(timerEl) timerEl.innerText = UTM.MatchEngine.formatTimer(elapsedTime);
+                }, 10);
+            }
+        },
+        reset() {
+            mRun = false;
+            if(timerInt) { clearInterval(timerInt); timerInt = null; } 
+            elapsedTime = 0; startTime = 0; sc1 = 0; sc2 = 0; f1 = 0; f2 = 0;
+            ['1','2'].forEach(n => { document.getElementById(`modalScore${n}`).innerText="0"; document.getElementById(`modalFouls${n}`).innerText="0"; });
+            document.getElementById('modalTimer').innerText="00:00:00:000"; 
+            document.getElementById('matchNotes').value="";
+            document.getElementById('modalEvents').innerHTML=`<li class="text-center text-slate-400 dark:text-slate-500 text-[10px] font-semibold py-3 bg-slate-50 dark:bg-slate-900 rounded-lg border border-dashed border-slate-200 dark:border-slate-700" id="noEventsMsg">Match hasn't started yet.</li>`;
+            document.getElementById('timerBtn').innerText="START"; 
+            document.getElementById('timerBtn').className="bg-blue-600 text-white py-2 rounded-lg font-black shadow-sm hover:bg-blue-700 active:scale-95 transition uppercase text-[10px]";
+            document.getElementById('modalLiveDot').classList.remove('animate-pulse'); 
+            document.getElementById('modalCompletedOverlay').classList.add('hidden');
+        },
+        logEvent(txt, cls) {
+            let ul = document.getElementById('modalEvents'), li = document.createElement('li');
+            li.className = `flex items-center justify-between p-1.5 rounded-md border border-slate-100 dark:border-slate-700/50 ${cls} fade-in shadow-sm`;
+            li.innerHTML = `<span class="font-bold">${txt}</span><span class="text-[9px] font-mono bg-white/80 dark:bg-black/20 px-1.5 py-0.5 rounded shadow-sm">${UTM.MatchEngine.formatTimer(elapsedTime)}</span>`;
+            ul.prepend(li);
+        },
+        finish() {
+            let iObj = State.itinerary.find(i=>i.id===aMId), lObj = State.matches.find(m=>m.id===aMId);
+            
+            if (sc1 === sc2) {
+                let format = lObj ? lObj.format : 'ko';
+                if (format === 'ko') {
+                    return Utils.toast("Elimination matches cannot end in a draw. Please resolve the tie.", true);
+                }
+            }
+
+            let wName = sc1>sc2 ? cT1 : sc2>sc1 ? cT2 : "Draw";
+            
+            State.results[aMId] = {
+                t1:cT1, t2:cT2, score1:sc1, score2:sc2, fouls1:f1, fouls2:f2, winner:wName,
+                time: iObj ? Utils.formatTime(iObj.timeMins) : "TBD", date: iObj && !isNaN(iObj.date) ? iObj.date.toLocaleDateString() : "TBD",
+                ground: iObj ? (iObj.ground||"TBA") : "TBD", round: lObj ? lObj.round : "Round", 
+                duration: document.getElementById('modalTimer').innerText, notes: document.getElementById('matchNotes').value
+            };
+
+            ['1','2'].forEach(n => {
+                let brS = document.getElementById(`br-${aMId}-s${n}`); if(brS) { brS.innerText = n==='1'?sc1:sc2; brS.className="w-5 h-5 rounded-md bg-blue-50 dark:bg-blue-900/40 text-blue-800 dark:text-blue-300 flex items-center justify-center text-[10px] font-bold shadow-inner shrink-0"; }
+                let itS = document.getElementById(`it-${aMId}-s${n}`); if(itS) { itS.innerText = n==='1'?sc1:sc2; itS.classList.remove('hidden', 'print-hidden'); itS.className="print-visible w-8 h-8 border dark:border-slate-600 rounded-xl flex items-center justify-center font-bold sm:mr-2 text-sm bg-blue-50 dark:bg-blue-900/40 text-blue-800 dark:text-blue-300 border-blue-200 dark:border-blue-700 shrink-0"; }
+            });
+            let itVs = document.getElementById(`it-${aMId}-vs`); if(itVs) itVs.classList.add('hidden', 'print-hidden');
+
+            if (wName !== "Draw" && !wName.startsWith("Winner")) {
+                let wColor = Utils.getColor(wName), wInit = wName.charAt(0).toUpperCase();
+                document.querySelectorAll(`[data-wait="${aMId}"]`).forEach(el => {
+                    if (el.classList.contains('name-slot')) { el.innerText = wName; el.title = wName; el.classList.remove('text-slate-400','italic','dark:text-slate-500'); el.classList.add('text-slate-800','dark:text-slate-200'); }
+                    if (el.classList.contains('color-slot-line')) { el.className = `w-1 h-4 rounded-sm shrink-0 color-slot-line ${wColor}`; }
+                    if (el.classList.contains('color-slot-circle')) { el.className = `w-7 h-7 rounded-full text-white text-[11px] font-bold flex items-center justify-center shadow-inner shrink-0 color-slot-circle ${wColor}`; el.innerText = wInit; }
+                });
+                State.matches.forEach(m => { if(m.t1===`Winner ${aMId}`) m.t1=wName; if(m.t2===`Winner ${aMId}`) m.t2=wName; });
+                State.itinerary.forEach(i => { if(i.t1===`Winner ${aMId}`) i.t1=wName; if(i.t2===`Winner ${aMId}`) i.t2=wName; });
+            }
+
+            UIRenderer.renderResults(); 
+            if(['league','swiss', 'combination'].includes(document.getElementById('tournamentCategory').value)) UIRenderer.calcStandings();
+            document.getElementById('modalCompletedOverlay').classList.remove('hidden');
+            if(timerInt) { clearInterval(timerInt); timerInt = null; } 
+            mRun=false; StorageManager.saveState(); Utils.toast(`Match Saved!`);
+        },
+        clearResult() {
+            if(!confirm("Are you sure you want to completely clear this match's result?")) return;
+            
+            delete State.results[aMId];
+            
+            ['1','2'].forEach(n => {
+                let brS = document.getElementById(`br-${aMId}-s${n}`); 
+                if(brS) { brS.innerText = ''; brS.className="w-5 h-5 bg-slate-50 dark:bg-slate-900 rounded flex items-center justify-center text-[10px] shrink-0 font-bold"; }
+                let itS = document.getElementById(`it-${aMId}-s${n}`); 
+                if(itS) { itS.classList.add('hidden', 'print-hidden'); itS.classList.remove('print-visible'); }
+            });
+            let itVs = document.getElementById(`it-${aMId}-vs`); if(itVs) { itVs.classList.remove('hidden', 'print-hidden'); itVs.classList.add('print-visible'); }
+
+            UIRenderer.renderResults();
+            if(['league','swiss', 'combination'].includes(document.getElementById('tournamentCategory').value)) UIRenderer.calcStandings();
+            
+            StorageManager.saveState();
+            UTM.MatchEngine.reset();
+            Utils.toast("Match Result Cleared.");
+        }
+    };
+
+    return { ThemeManager, PWAService, StorageManager, CSVManager, ExportManager, UIRenderer, TournamentGenerator, ScheduleEngine, MatchEngine, startClock };
+})();
+
+window.onload = () => {
+    window.UTM.startClock();
+    window.UTM.StorageManager.loadState();
+};
+</script>
+</body>
+</html>
